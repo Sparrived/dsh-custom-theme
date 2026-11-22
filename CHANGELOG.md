@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **样式表分层。** 插件自己的样式表改由一张固定排名表挂载（`shared/sheets.cjs`），不再依赖 `apply` 里创建
   它们的先后顺序：在「插件」页后开的子插件，其样式表会落到它的排名位置，而不是排到 `<head>` 末尾。
 
+### Fixed
+
+- **输入框聚焦动效。** 失焦时描边从顶部沿两侧向下收，到达底部后完全消失。
+
 ## [0.10.0] - 2026-11-22
 
 ### Added

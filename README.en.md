@@ -56,7 +56,7 @@ A 16×16 pixel cat stands on the composer's top edge: it breathes gently and bli
 
 Each preset follows the DSH appearance preference and shares the same composer focus frame, session selection rail, button feedback, and short model-menu and settings-panel fades. Reduced motion removes the animations without hiding states. Select **Follow the built-in theme** to revert.
 
-Entering the composer by mouse or keyboard draws an accent ring from the top middle outwards along both rounded edges until it closes; leaving retracts it back the same way. Moving focus inside the composer does not replay it. Settings controls and session rows briefly accent their outlines on keyboard focus.
+Entering the composer by mouse or keyboard draws an accent ring from the top middle outwards along both rounded edges until it closes at the bottom; leaving erases both sides from the top down, ending at the bottom. Moving focus inside the composer does not replay it. Settings controls and session rows briefly accent their outlines on keyboard focus.
 
 Normal runs receive no extra animation. Native approval, question, and plan-review cards show one 1.4-second amber sweep across their headers, followed by a static outline. Terminal turn failures retain a static red edge, so revisiting history does not replay animations.
 
