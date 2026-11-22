@@ -13,6 +13,51 @@
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
+const RING_ENABLED_KEY = 'dsh-custom-theme.ring-enabled'
+let sessionRingEnabled
+
+function readRingEnabled() {
+  if (sessionRingEnabled !== undefined) return sessionRingEnabled
+  try { return localStorage.getItem(RING_ENABLED_KEY) !== 'false' } catch { return true }
+}
+
+function writeRingEnabled(enabled) {
+  try {
+    localStorage.setItem(RING_ENABLED_KEY, String(enabled))
+    sessionRingEnabled = undefined
+  } catch {
+    sessionRingEnabled = enabled
+  }
+}
+
+const BLUR_DELAY_KEY = 'dsh-custom-theme.ring-blur-delay'
+const BLUR_DELAY_MAX = 1000
+const BLUR_DELAY_DEFAULT = 300
+let sessionBlurDelay
+
+function readBlurDelay() {
+  if (sessionBlurDelay !== undefined) return sessionBlurDelay
+  try {
+    const saved = localStorage.getItem(BLUR_DELAY_KEY)
+    if (saved?.trim()) return normalizeBlurDelay(Number(saved))
+  } catch {}
+  return BLUR_DELAY_DEFAULT
+}
+
+function normalizeBlurDelay(ms) {
+  return Number.isFinite(ms) ? Math.max(0, Math.min(BLUR_DELAY_MAX, Math.round(ms))) : BLUR_DELAY_DEFAULT
+}
+
+function writeBlurDelay(ms) {
+  const delay = normalizeBlurDelay(ms)
+  try {
+    localStorage.setItem(BLUR_DELAY_KEY, String(delay))
+    sessionBlurDelay = undefined
+  } catch {
+    sessionBlurDelay = delay
+  }
+  return delay
+}
 
 /**
  * Stroke for one composer box.
@@ -55,6 +100,7 @@ function ringGeometry(width, height, inset, radius) {
 /** The sheet that dresses every injected ring. */
 const RING_CSS = `
 [data-dct-focus-ring] {
+  --dct-ring-blur-delay: 0s;
   position: absolute;
   top: 0;
   left: 0;
@@ -85,11 +131,15 @@ const RING_CSS = `
 }
 [data-composer-card][data-dct-ring="off"] > [data-dct-focus-ring] path {
   stroke-dashoffset: calc(-1 * var(--dct-ring-length));
-  /* Keep the dash visible while it moves towards the bottom and shrinks. */
-  transition-delay: 0s, 0s, var(--dct-ring-duration);
+  /* Hide only after both the hold and the retraction have finished. */
+  transition-delay: var(--dct-ring-blur-delay), var(--dct-ring-blur-delay),
+                    calc(var(--dct-ring-blur-delay) + var(--dct-ring-duration));
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-composer-card][data-dct-ring] > [data-dct-focus-ring] path { --dct-ring-duration: 0s; }
+  [data-composer-card][data-dct-ring] > [data-dct-focus-ring] path {
+    --dct-ring-duration: 0s;
+    --dct-ring-blur-delay: 0s;
+  }
 }
 /* Forced colours own the stroke colour; the geometry still applies. */
 @media (forced-colors: active) {
@@ -102,7 +152,7 @@ const RING_CSS = `
  *
  * @param options - `doc` and `win` are the host's, `sheets` is the half's sheet rack,
  *   and `enabled` reports whether the active theme asked for this decoration.
- * @returns `{ sync, dispose }`; `sync` re-reads the theme's wish after a switch.
+ * @returns `{ sync, dispose }`; `sync` applies changes to ring availability.
  */
 function createFocusRing({ doc, win, enabled, sheets }) {
   if (!doc || typeof doc.createElementNS !== 'function' || typeof doc.querySelectorAll !== 'function') return null
@@ -110,6 +160,7 @@ function createFocusRing({ doc, win, enabled, sheets }) {
 
   const style = sheets.mount({ role: 'focus-ring', text: RING_CSS })
 
+  const available = () => readRingEnabled() && enabled()
   let live = true
   const rings = new WeakMap()
 
@@ -156,6 +207,15 @@ function createFocusRing({ doc, win, enabled, sheets }) {
   /** Cards carrying a ring, so clearing one never needs a document query. */
   const painted = new Set()
 
+  const clear = (card) => {
+    const ring = rings.get(card)
+    ring?.__dctResize?.disconnect()
+    ring?.remove()
+    card.removeAttribute('data-dct-ring')
+    rings.delete(card)
+    painted.delete(card)
+  }
+
   /**
    * Bring one card's ring in line with its focus state.
    *
@@ -164,9 +224,8 @@ function createFocusRing({ doc, win, enabled, sheets }) {
    */
   const paint = (card) => {
     if (!live) return
-    if (!enabled()) {
-      card.removeAttribute('data-dct-ring')
-      painted.delete(card)
+    if (!available()) {
+      clear(card)
       return
     }
     const ring = ensure(card)
@@ -198,22 +257,24 @@ function createFocusRing({ doc, win, enabled, sheets }) {
   const onFocusOut = (event) => {
     const card = event.target?.closest?.('[data-composer-card][data-dct-ring="on"]')
     if (!card || event.relatedTarget?.closest?.('[data-composer-card]') === card) return
+    rings.get(card)?.style.setProperty('--dct-ring-blur-delay', `${readBlurDelay()}ms`)
     card.setAttribute('data-dct-ring', 'off')
   }
 
-  /** Re-read the theme's wish for every card a ring was drawn on. */
   const sync = () => {
-    for (const card of [...painted]) {
-      if (!card.isConnected) { painted.delete(card); continue }
-      if (!enabled()) card.removeAttribute('data-dct-ring')
+    const show = available()
+    for (const card of painted) {
+      if (!show || !card.isConnected) clear(card)
+    }
+    if (show) {
+      const focused = doc.querySelector('[data-composer-card]:focus-within')
+      if (focused !== null) paint(focused)
     }
   }
 
   doc.addEventListener('focusin', onFocusIn, true)
   doc.addEventListener('focusout', onFocusOut, true)
-  // A composer that already holds focus before this module loads still gets its ring.
-  const focused = doc.querySelector('[data-composer-card]:focus-within')
-  if (focused !== null) paint(focused)
+  sync()
 
   return {
     sync,
@@ -221,18 +282,10 @@ function createFocusRing({ doc, win, enabled, sheets }) {
       live = false
       doc.removeEventListener('focusin', onFocusIn, true)
       doc.removeEventListener('focusout', onFocusOut, true)
-      for (const card of painted) {
-        const ring = rings.get(card)
-        if (card.isConnected && ring !== undefined) {
-          ring.__dctResize?.disconnect()
-          ring.remove()
-        }
-        card.removeAttribute('data-dct-ring')
-      }
-      painted.clear()
+      for (const card of painted) clear(card)
       style.remove()
     },
   }
 }
 
-module.exports = { createFocusRing, ringGeometry, RING_CSS }
+module.exports = { BLUR_DELAY_MAX, readBlurDelay, writeBlurDelay, readRingEnabled, writeRingEnabled, createFocusRing, ringGeometry, RING_CSS }

@@ -49,5 +49,5 @@
 }
 
 body {
-  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", SimSun, serif;
+  font-family: var(--dsh-font-family-text, "Source Han Serif SC", "Noto Serif SC", "Songti SC", SimSun, serif);
 }

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import * as plugin from '../src/index.mjs'
-import { MAX_BACKGROUND_BYTES } from '../src/themes.mjs'
+import { MAX_BACKGROUND_BYTES, SEED_VERSION } from '../src/themes.mjs'
 
 /** Bytes carrying a real PNG signature, so sniffing accepts them. */
 function pngBytes(payload = 'x') {
@@ -170,7 +170,7 @@ test('seeds bundled themes, repairs deletions, and re-syncs on a new generation'
     for (const id of ['gov', 'monokai-pro', 'one-dark', 'claude', 'prism', 'prism-obsidian', 'prism-alabaster']) {
       assert.match(await readFile(join(themes, `${id}.css`), 'utf8'), /--dsw-alias-bg-base/u)
     }
-    assert.equal((await readFile(join(themes, '.seed-version'), 'utf8')).trim(), '4')
+    assert.equal((await readFile(join(themes, '.seed-version'), 'utf8')).trim(), String(SEED_VERSION))
 
     // An edited file survives a later start within the same generation.
     const edited = join(themes, 'gov.css')

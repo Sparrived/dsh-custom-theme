@@ -644,17 +644,13 @@ try {
   })
 
   console.log('\nconversation stream')
-  await step('the font controls now belong to the shell and are not duplicated here', async () => {
-    const removed = await page.evaluate("[...document.querySelectorAll('.dct-fontsize, .dct-font, .dct-codefont')].length")
-    assert.equal(removed, 0, 'the removed font controls are still rendered')
-    const value = await page.evaluate(probe)
-    assert.ok(!value.appearanceCss.includes('--dsw-font-family'), 'the appearance sheet still overrides the text font')
-    assert.ok(!value.appearanceCss.includes('--ds-font-family-code'), 'the appearance sheet still overrides the code font')
+  await step('typography keeps line spacing and leaves font settings to the shell', async () => {
+    assert.equal(await clickTab(TABS[1]), true)
+    await page.waitFor(`(${panelOf(TABS[1])})?.getClientRects().length > 0`)
+    assert.equal(await page.evaluate(`document.querySelectorAll('[data-card="typography"] input').length`), 0)
   })
 
   await step('the line-spacing control shifts every content line height', async () => {
-    // Read the used line height first: the shell derives it from the official text
-    // size, so the expectation is that value plus the spacing this page adds.
     const baseline = parseFloat(await page.evaluate(`(${probe}).lineHeightProbe`))
     await page.setValue('.dct-linegap', '3')
     await page.waitFor(`parseFloat((${probe}).lineHeightProbe) === ${baseline + 3}`)

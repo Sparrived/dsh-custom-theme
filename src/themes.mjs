@@ -11,11 +11,12 @@ export const BUNDLED_THEME_IDS = ['gov', 'monokai-pro', 'one-dark', 'claude', 'p
  *
  * Bumping it re-syncs the bundled stylesheets on the next start, because a
  * corrected or extended bundled palette has to reach a machine that already has
- * the older copy. Files whose id is not bundled are never touched, and
+ * the older copy. Generation 5 makes Gov and Claude follow the configured text font.
+ * Files whose id is not bundled are never touched, and
  * `themes/*.css` is documented as managed so a customised palette belongs in a
  * copy under its own name.
  */
-export const SEED_VERSION = 4
+export const SEED_VERSION = 5
 
 /** Refuse to serve or read a stylesheet larger than this; a theme is a few KiB. */
 export const MAX_THEME_BYTES = 1024 * 1024

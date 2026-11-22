@@ -223,6 +223,7 @@ module.exports = {
       listBackgrounds,
       listSubplugins,
       listThemes,
+      syncFocusRing: focusRing?.sync,
       setWorkingSettings: working.setWorkingSettings,
       signal,
       themeChangeListeners: theme.themeChangeListeners,

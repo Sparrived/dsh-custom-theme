@@ -525,6 +525,35 @@ test('a whole-window picture reaches the window bar through the column behind it
   booted.dispose()
 })
 
+test('focus ring settings preserve the delay when the ring is turned off and on', () => {
+  const booted = boot()
+  try {
+    const settings = booted.registrations.find(({ options }) => options.name === 'settings.section').component
+    const control = (id) => {
+      const find = (node) => node?.props?.id === id ? node.props : node?.children?.map(find).find(Boolean)
+      return find(settings({}))
+    }
+    const slider = () => control('dct-ring-blur-delay')
+    const checkbox = () => control('dct-ring-enabled')
+    assert.equal(checkbox().checked, true)
+    assert.equal(slider().value, 0.3)
+    assert.deepEqual([slider().min, slider().max, slider().step], [0, 1, 0.1])
+    for (const seconds of [0, 1]) {
+      slider().onChange({ target: { valueAsNumber: seconds } })
+      assert.equal(slider().value, seconds)
+    }
+    checkbox().onChange({ target: { checked: false } })
+    assert.equal(checkbox().checked, false)
+    assert.equal(slider().disabled, true)
+    checkbox().onChange({ target: { checked: true } })
+    assert.equal(checkbox().checked, true)
+    assert.equal(slider().disabled, false)
+    assert.equal(slider().value, 1)
+  } finally {
+    booted.dispose()
+  }
+})
+
 test('disposing the plugin takes the appearance stylesheet with it', () => {
   const booted = boot()
   assert.ok(booted.appearanceStyle() !== null)
@@ -566,7 +595,7 @@ test('applying claude theme carries both palettes and the serif prose stack', as
   assert.deepEqual(tokens['--dsw-alias-brand-primary'], { light: '#d97757', dark: '#d97757' })
   assert.match(tokens['--dsw-font-markdown-base'].light, /var\(--dct-claude-serif\)/u)
   assert.match(tokens['--dsw-font-markdown-base'].dark, /var\(--dct-claude-serif\)/u)
-  assert.match(tokens['--dct-claude-serif'].light, /Anthropic Serif Web Text/u)
+  assert.match(tokens['--dct-claude-serif'].light, /var\(--dsh-font-family-text, "Anthropic Serif Web Text"/u)
   assert.match(tokens['--dct-claude-serif'].dark, /Georgia/u)
   assert.equal(booted.themeCss(), '', 'claude has no non-token rules, so stylesheet text is empty')
   booted.dispose()
@@ -610,7 +639,7 @@ test('applying gov theme keeps non-token rules and synthesizes shiki tokens', as
 
   // Non-token font-family rule is preserved, while custom properties are stripped
   const css = booted.themeCss()
-  assert.ok(css.includes('font-family: "Source Han Serif SC"'))
+  assert.ok(css.includes('font-family: var(--dsh-font-family-text, "Source Han Serif SC"'))
   assert.ok(!css.includes('--dsw-alias-bg-base'))
   assert.ok(!css.includes('--dsw-alias-label-primary'))
   booted.dispose()

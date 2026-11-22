@@ -15,6 +15,7 @@ module.exports = function (deps) {
   const { PetRow } = require('../pet/row.cjs')
   const { readSavedBranding } = require('../branding/store.cjs')
   const { readSavedEffortTheme, writeSavedEffortTheme } = require('../effort/constants.cjs')
+  const { BLUR_DELAY_MAX, readBlurDelay, writeBlurDelay, readRingEnabled, writeRingEnabled } = require('../focus/ring.cjs')
   const { HeatmapRow } = require('../heatmap/row.cjs')
   const { readSavedHeatmap, writeSavedHeatmap } = require('../heatmap/store.cjs')
   const { EFFORT_LEVELS_URL } = require('../shared/endpoints.cjs')
@@ -78,6 +79,8 @@ function ThemeRow(props) {
   const [importFailure, setImportFailure] = React.useState(null)
   const [preference, setPreference] = React.useState(() => ctx.theme.getTheme().preference)
   const [appearance, setAppearance] = React.useState(readSavedAppearance)
+  const [ringEnabled, setRingEnabled] = React.useState(readRingEnabled)
+  const [blurDelay, setBlurDelay] = React.useState(readBlurDelay)
   const [working, setWorking] = React.useState(readSavedWorking)
   const [branding, setBranding] = React.useState(readSavedBranding)
   const [heatmap, setHeatmap] = React.useState(readSavedHeatmap)
@@ -447,7 +450,42 @@ function ThemeRow(props) {
               value: accent === '' ? '#5744a7' : accent,
               'aria-label': t('accentCustom'),
               onChange: (event) => onAccent(event.target.value),
-            }))))
+            }))),
+        h('div', { className: 'dct-row' },
+          h('div', { className: 'dct-text' },
+            h('label', { className: 'dct-title', htmlFor: 'dct-ring-enabled' }, t('ringEnabled')),
+            h('div', { className: 'dct-hint', id: 'dct-ring-enabled-hint' }, t('ringEnabledHint'))),
+          h('div', { className: 'dct-control dct-toggle' },
+            h('input', {
+              id: 'dct-ring-enabled',
+              type: 'checkbox',
+              checked: ringEnabled,
+              'aria-describedby': 'dct-ring-enabled-hint',
+              onChange: (event) => {
+                const enabled = event.target.checked
+                writeRingEnabled(enabled)
+                setRingEnabled(enabled)
+                deps.syncFocusRing?.()
+              },
+            }))),
+        h('div', { className: 'dct-row' },
+          h('div', { className: 'dct-text' },
+            h('label', { className: 'dct-title', htmlFor: 'dct-ring-blur-delay' }, t('ringBlurDelay')),
+            h('div', { className: 'dct-hint', id: 'dct-ring-blur-delay-hint' }, t('ringBlurDelayHint'))),
+          h('div', { className: 'dct-control' },
+            h('input', {
+              id: 'dct-ring-blur-delay',
+              type: 'range',
+              min: 0,
+              max: BLUR_DELAY_MAX / 1000,
+              step: 0.1,
+              value: blurDelay / 1000,
+              disabled: !ringEnabled,
+              'aria-describedby': 'dct-ring-blur-delay-hint',
+              'aria-valuetext': (blurDelay / 1000).toFixed(1) + ' s',
+              onChange: (event) => setBlurDelay(writeBlurDelay(event.target.valueAsNumber * 1000)),
+            }),
+            h('span', { className: 'dct-badge', 'aria-hidden': true }, (blurDelay / 1000).toFixed(1) + ' s'))))
 
   /* ─── Card 2: Line spacing ─── */
   const typographyCard = isUnavailable('custom-theme-appearance')

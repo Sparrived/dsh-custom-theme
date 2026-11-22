@@ -121,8 +121,8 @@
   --dsw-specific-sidebar-nav-item-hover: #f4f4f4;
   --dsw-specific-tip: #f3f3f3;
 
-  /* Prose typeface; every size and line height stays the host's. */
-  --dct-claude-serif: "Anthropic Serif Web Text", Georgia, "Times New Roman", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* Use the shell's configured text fonts instead of Claude's default prose stack. */
+  --dct-claude-serif: var(--dsh-font-family-text, "Anthropic Serif Web Text", Georgia, "Times New Roman", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
   --dsw-font-markdown-base: var(--dsh-content-font-size, 14px) / calc(23px + var(--dsh-content-font-delta)) var(--dct-claude-serif);
   --dsw-font-markdown-base-font-family: var(--dct-claude-serif);
   --dsw-font-markdown-base-strong: 600 var(--dsh-content-font-size, 14px) / calc(23px + var(--dsh-content-font-delta)) var(--dct-claude-serif);
