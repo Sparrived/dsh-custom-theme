@@ -158,6 +158,9 @@ export function createElement(tagName) {
     isConnected: true,
     append(...nodes) {
       for (const node of nodes) {
+        // A node already standing somewhere moves rather than copying, as the DOM's own
+        // append does: the sheet rack appends a standing sheet again to place it.
+        if (node.parent !== null) node.parent.children = node.parent.children.filter((child) => child !== node)
         node.parent = this
         this.children.push(node)
       }
@@ -611,7 +614,7 @@ export const BRANDING_KEY = 'dsh-custom-theme.branding'
  *   `rawBranding` seeds them verbatim, `locale` overrides the service.
  * @returns Handles for asserting on the booted plugin.
  */
-export function boot({ working, raw, locale, appearance, rawAppearance, themeId, themeCssMock, accent, backgrounds, branding, rawBranding, modelDirectories } = {}) {
+export function boot({ working, raw, locale, appearance, rawAppearance, themeId, themeCssMock, accent, backgrounds, branding, rawBranding, modelDirectories, services } = {}) {
   storage.entries.clear()
   if (raw !== undefined) storage.entries.set(WORKING_KEY, raw)
   else if (working !== undefined) storage.entries.set(WORKING_KEY, JSON.stringify(working))
@@ -668,6 +671,14 @@ export function boot({ working, raw, locale, appearance, rawAppearance, themeId,
   let activeScheme = 'dark'
   const ctx = {
     logger: { warn: (...args) => warnings.push(args.map((value) => String(value)).join(' ')) },
+    /**
+     * One of the shell's client services, as the page resolves it.
+     *
+     * The running label reads the live chat view through `uiSession` and
+     * `uiConversation`; a boot that hands none of them asserts the fallback, and one
+     * that hands a snapshot asserts the clause that snapshot is narrating.
+     */
+    get: (name) => (services === undefined ? undefined : services[name]),
     effect: (factory) => {
       const dispose = factory()
       if (typeof dispose === 'function') disposers.push(dispose)

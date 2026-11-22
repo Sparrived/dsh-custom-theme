@@ -18,9 +18,13 @@
 
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import test from "node:test"
 
-import { CHAT, boot, createElement, createLocale, definition, fakeRequire, storage, zoneSurface } from "./harness.mjs"
+import { CHAT, boot, createElement, createLocale, definition, documentStub, fakeRequire, storage, zoneSurface } from "./harness.mjs"
+
+const require = createRequire(import.meta.url)
+const { SHEET_RANK, createSheetRack } = require('../src/client/shared/sheets.cjs')
 
 /** The browser half's own source: asserted on where a live window cannot reach. */
 const CLIENT_SOURCE = readFileSync(new URL("../lib/client.js", import.meta.url), "utf8")
@@ -41,10 +45,15 @@ test('the browser half asks the loader for the faces it uses', () => {
 })
 
 test('no phrase leaves the shell lookup untouched', () => {
-  const booted = boot()
+  const booted = boot({ working: { texts: [], source: 'phrases' } })
   assert.equal(booted.locale.translate, booted.originalTranslate, 'the lookup was replaced with no phrase configured')
   assert.equal(booted.t('chat.deepDiving'), '深度求索中')
   assert.equal(booted.t('chat.deepDivingFor', { duration: '13秒' }), '深度求索中，用时 13秒 ···')
+  // With the model's own clause as the source and no turn to read, the lookup is held
+  // but nothing is read out of it: the shipped wording is what every read answers.
+  const reasoning = boot({ working: { texts: [], source: 'reasoning' } })
+  assert.equal(reasoning.t('chat.deepDiving'), '深度求索中')
+  assert.equal(reasoning.t('chat.deepDivingFor', { duration: '13秒' }), '深度求索中，用时 13秒 ···')
 })
 
 test('a phrase replaces the wording and keeps everything the shell puts after it', () => {
@@ -1166,4 +1175,36 @@ test("every look's signature part is hidden by the themed root, not by the host 
       }
     }
   }
+})
+test('the half mounts its sheets in one ranked order, whatever built them', () => {
+  const booted = boot()
+  const roles = booted.document.head.children
+    .filter((node) => node.dataset.plugin === 'dsh-custom-theme')
+    .map((node) => node.dataset.role)
+  const ranks = roles.filter((role) => role in SHEET_RANK).map((role) => SHEET_RANK[role])
+  assert.ok(ranks.length >= 3, `too few ranked sheets were mounted: ${roles.join(', ')}`)
+  assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), `the sheets mounted out of rank order: ${roles.join(', ')}`)
+  booted.dispose()
+})
+
+test('a sheet mounted late lands at its rank, and a re-mount keeps its seat', () => {
+  // A row switched on from the plugins page is built after the page's own sheets: without
+  // the rack its rules would land after every one of them, whatever the cascade wanted.
+  documentStub.head.children.length = 0
+  const rack = createSheetRack(documentStub)
+  const pet = rack.mount({ role: 'pet', text: '.' })
+  const theme = rack.mount({ role: 'theme', text: 'a { color: red }' })
+  assert.deepEqual(
+    documentStub.head.children.map((node) => node.dataset.role),
+    ['theme', 'pet'],
+    'the late, lower-ranked sheet was appended behind the one it must precede',
+  )
+  // The same role twice is the same seat: the text is rewritten, the position is kept.
+  assert.equal(rack.mount({ role: 'theme', text: 'b { color: blue }' }), theme)
+  assert.equal(theme.textContent, 'b { color: blue }')
+  assert.deepEqual(documentStub.head.children.map((node) => node.dataset.role), ['theme', 'pet'])
+  assert.ok(pet !== theme)
+  rack.release()
+  assert.equal(documentStub.head.children.length, 0, 'a released rack left a sheet behind')
+  documentStub.head.children.length = 0
 })

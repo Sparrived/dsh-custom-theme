@@ -91,19 +91,15 @@ const RING_CSS = `
 /**
  * Watch for composer cards and draw the ring on the focused one.
  *
- * @param options - `doc` and `win` are the host's; `enabled` reports whether the
- *   active theme asked for this decoration.
+ * @param options - `doc` and `win` are the host's, `sheets` is the half's sheet rack,
+ *   and `enabled` reports whether the active theme asked for this decoration.
  * @returns `{ sync, dispose }`; `sync` re-reads the theme's wish after a switch.
  */
-function createFocusRing({ doc, win, enabled }) {
+function createFocusRing({ doc, win, enabled, sheets }) {
   if (!doc || typeof doc.createElementNS !== 'function' || typeof doc.querySelectorAll !== 'function') return null
   if (typeof win?.MutationObserver !== 'function') return null
 
-  const style = doc.createElement('style')
-  style.dataset.plugin = 'dsh-custom-theme'
-  style.dataset.role = 'focus-ring'
-  style.textContent = RING_CSS
-  doc.head.append(style)
+  const style = sheets.mount({ role: 'focus-ring', text: RING_CSS })
 
   let live = true
   const rings = new WeakMap()

@@ -22,7 +22,7 @@ module.exports = function (deps) {
   const { ACCENT_PRESETS, normaliseAccent } = require('../theme/accent.cjs')
   const { readAccent, readSaved, writeAccent, writeSaved } = require('../theme/selection.cjs')
   const { importFailureFor, importMessage } = require('../update/client.cjs')
-  const { WORKING_EFFECTS, WORKING_EFFECT_LABELS, WORKING_INTERVALS, WORKING_SHIMMER_LABELS, WORKING_SHIMMER_STYLES, readSavedWorking } = require('../working/constants.cjs')
+  const { WORKING_EFFECTS, WORKING_EFFECT_LABELS, WORKING_INTERVALS, WORKING_SHIMMER_LABELS, WORKING_SHIMMER_STYLES, WORKING_SOURCE_LABELS, WORKING_SOURCES, readSavedWorking } = require('../working/constants.cjs')
 
   /**
    * Card container: groups related settings into a cohesive card section.
@@ -371,6 +371,12 @@ function ThemeRow(props) {
     label: t(WORKING_SHIMMER_LABELS[style]),
   }))
 
+  // Where the running label's wording comes from, in the control's own order
+  const sourceOptions = WORKING_SOURCES.map((source) => ({
+    value: source,
+    label: t(WORKING_SOURCE_LABELS[source]),
+  }))
+
   // Background fit capsule options
   const fitOptions = [
     { value: 'cover', label: t('bgCover') },
@@ -515,6 +521,24 @@ function ThemeRow(props) {
               'aria-label': t('workTitle'),
               onChange: (event) => updateWorking({ texts: event.target.value.split('\n') }),
             }))),
+        h('div', { className: 'dct-row' },
+          h('div', { className: 'dct-text' },
+            h('div', { className: 'dct-title' }, t('workSourceTitle')),
+            h('div', { className: 'dct-hint' }, t('workSourceHint'))),
+          h('div', { className: 'dct-control' },
+            h(Capsule, {
+              value: working.source,
+              options: sourceOptions,
+              ariaLabel: t('workSourceTitle'),
+              onChange: (source) => updateWorking({ source }),
+            }),
+            h('select', {
+              className: 'dct-select dct-source dct-sr-only',
+              value: working.source,
+              'aria-label': t('workSourceTitle'),
+              tabIndex: -1,
+              onChange: (event) => updateWorking({ source: event.target.value }),
+            }, WORKING_SOURCES.map((source) => h('option', { key: source, value: source }, t(WORKING_SOURCE_LABELS[source])))))),
         h('div', { className: 'dct-row' },
           h('div', { className: 'dct-text' },
             h('div', { className: 'dct-title' }, t('workInterval')),

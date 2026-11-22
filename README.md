@@ -150,6 +150,8 @@ DeepSeek Harness 原生仅提供亮色、暗色与跟随系统三种预设，缺
 </div>
 
 - **文案轮播**：一行一条，按指定间隔（1.2s ~ 4s）自动循环播放你喜欢的俏皮话（如「大肥鱼吃饭中」、「星际漫游中」、「灵感捕获中」）。
+- **模型自述**：默认把模型此刻正在做的事放到这一行——从它正在流式输出的推理尾部取一条英文现在进行时从句（如「Checking the composer row」），
+  推理是中文、已经开始写正文或本轮已结束时自动回到轮播文案；「文案来源」一行可在两种来源之间切换。
 - **多种光效模式**：
 
 | 光效名称 | 视觉呈现 | 特点说明 |
@@ -368,6 +370,8 @@ pnpm run test:effects
 ## 📄 开源许可
 
 本项目遵循 [MIT License](LICENSE) 开源协议。
+
+两处实现移植自 [dsh-claude-style](https://github.com/Nwflower/dsh-claude-style)（MIT，© Nwflower）：推理从句的读法（`src/client/working/phrase.cjs`）与样式表按排名挂载的思路（`src/client/shared/sheets.cjs`）。
 
 欢迎提交 [Issue](https://github.com/Sparrived/dsh-custom-theme/issues) 反馈建议或发起 [Pull Request](https://github.com/Sparrived/dsh-custom-theme/pulls) 贡献主题！
 

@@ -109,8 +109,11 @@ knows how they fit together.
 | `heatmap/view.cjs` | the card in the composer dock, and its live list subscription |
 | `heatmap/index.cjs` | the heatmap feature: row gate, sheet, and dock slot |
 | `heatmap/row.cjs` | the heatmap card's rows |
+| `shared/sheets.cjs` | the ranked order the half's own stylesheets are mounted in, so a late row's sheet lands at its rank rather than at the end of the head |
 | `working/constants.cjs` | the working-text model |
-| `working/index.cjs` | the running phrase |
+| `working/phrase.cjs` | the model's own clause, read out of the tail of its reasoning (pure) |
+| `working/feed.cjs` | that reasoning, read off the shell's live chat view through `uiSession` and `uiConversation` |
+| `working/index.cjs` | the running phrase: the model's clause, the reader's rotation, and the settings behind both |
 | `working/label.cjs` | the shell's running label, reworded through its lookup |
 | `effort/constants.cjs` | the slider's geometry, colour, motion and slot |
 | `effort/styles.cjs` | the slider's stylesheet |
@@ -195,6 +198,15 @@ removed archive-patch path from coming back.
    stylesheet template that used to carry CRLF now carries LF, which no CSS parser
    distinguishes. A reformat of a template literal is a behavior change: the page
    paints whatever the string says.
+
+7. **Sheets are ranked, not appended.** The stylesheets this half mounts go through
+   `shared/sheets.cjs`, which keeps the plugin's own cascade in one table of ranks. A row
+   switched on from the plugins page is built after `apply`, so a sheet mounted in call
+   order would land behind sheets it must precede — invisible until a rule starts winning
+   that used to lose. The rack appends rather than inserts (the
+   `never restructures nodes the shell renders` guard in `test/client.test.mjs` still
+   holds), and puts the higher-ranked sheets back in behind a late mount. The backgrounds'
+   per-paint layer sheet is the one exception: the paint pass writes and rewrites it.
 
 ## The build
 

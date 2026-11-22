@@ -121,6 +121,7 @@ const { readSavedBackgrounds } = require('./backgrounds/store.cjs')
 const { readSavedAppearance } = require('./appearance/constants.cjs')
 const { readAccent, readSaved, writeSaved } = require('./theme/selection.cjs')
 const { workingEffectCss } = require('./working/constants.cjs')
+const { createSheetRack } = require('./shared/sheets.cjs')
 const { PluginUpdateAction, PluginUpdateBadge, PluginUpdateSection, UpdateRow } = require('./update/rows.cjs')
 
 const createThemeOverrides = require('./theme/overrides.cjs')
@@ -131,6 +132,7 @@ const createBrandHeroWording = require('./branding/locale.cjs')
 const { BRANDING_DEFAULTS, REGIONS, brandingCss, normalizeBranding } = require('./branding/constants.cjs')
 const { readSavedBranding, writeSavedBranding } = require('./branding/store.cjs')
 const createWorking = require('./working/index.cjs')
+const createWorkingFeed = require('./working/feed.cjs')
 const createRunningLabel = require('./working/label.cjs')
 const createHeatmap = require('./heatmap/index.cjs')
 const { createFocusRing, ringGeometry } = require('./focus/ring.cjs')
@@ -155,48 +157,46 @@ module.exports = {
 
     const controller = new AbortController()
     const signal = controller.signal
-    const themeStyle = document.createElement('style')
-    themeStyle.dataset.plugin = 'dsh-custom-theme'
-    themeStyle.dataset.role = 'theme'
-    const pageStyle = document.createElement('style')
-    pageStyle.dataset.plugin = 'dsh-custom-theme'
-    pageStyle.dataset.role = 'page'
-    pageStyle.textContent = PAGE_CSS
+    // Every sheet this half mounts stands in one ranked order, so a row switched on
+    // from the plugins page lands at the cascade position its rank names rather than
+    // at the end of the head (see `shared/sheets.cjs`).
+    const sheets = createSheetRack(document)
+    const themeStyle = sheets.mount({ role: 'theme' })
+    sheets.mount({ role: 'page', text: PAGE_CSS })
     // The running label's effect is written here rather than into the page sheet,
     // because it dresses an element the shell owns and has to be replaced whenever
     // the choice changes.
-    const workingStyle = document.createElement('style')
-    workingStyle.dataset.plugin = 'dsh-custom-theme'
-    workingStyle.dataset.role = 'working'
-    document.head.append(themeStyle, pageStyle, workingStyle)
+    const workingStyle = sheets.mount({ role: 'working' })
 
     /*
-     * The features, built in the order their own setup assumes: the three sheets
-     * above are in the document before the background layer and the appearance
-     * sheet append theirs, so equal-specificity rules keep the order they had.
+     * The features, built in the order their own setup assumes. Their sheets are ranked
+     * by the rack, not by this order: appearance, branding and the rest take their seats
+     * from `shared/sheets.cjs` whatever ran when, and the two sheets that are not ranked
+     * — the backgrounds' per-paint layer and the shell's own — are written in place.
      */
     const theme = createThemeOverrides({ ctx, signal, style: themeStyle })
     const backgrounds = createBackgrounds({ ctx })
-    const appearance = createAppearance()
-    const working = createWorking({ ctx })
+    const appearance = createAppearance({ sheets })
+    const working = createWorking({ ctx, feed: createWorkingFeed({ ctx }) })
     const runningLabel = createRunningLabel({ ctx, currentPhrase: working.currentPhrase })
     // The two customization regions: the sidebar's brand and the welcome header. Like
     // the label above, this reaches the shell's own wording through the locale lookup —
     // the hero declares no seat for its headline — and like the appearance choices, it takes
     // effect whether or not the settings page is ever opened.
-    const branding = createBranding({ ctx, locale: ctx.locale })
+    const branding = createBranding({ ctx, locale: ctx.locale, sheets })
     // The start-page heatmap is its own row: it draws into the composer dock, but only
     // while the hero phase owns the page, and it keeps all of its data client-side.
-    const heatmap = createHeatmap({ ctx, signal })
+    const heatmap = createHeatmap({ ctx, signal, sheets })
     // The composer's focus ring is drawn here rather than by a theme sheet: a
     // partial rounded border needs a stroke to grow without a seam. Only a theme
     // that declares `--dct-focus-grow` asks for it.
     // The pixel companion is one seat in the composer dock; it is switched from the
     // settings page and, like everything cosmetic here, costs nothing while idle.
-    const pet = createPet({ ctx, signal })
+    const pet = createPet({ ctx, signal, sheets })
     const focusRing = createFocusRing({
       doc: document,
       win: window,
+      sheets,
       enabled: () => window.getComputedStyle(document.body).getPropertyValue('--dct-focus-grow').trim() !== '',
     })
 
@@ -269,9 +269,7 @@ module.exports = {
       heatmap.dispose()
       focusRing?.dispose()
       pet.dispose()
-      themeStyle.remove()
-      pageStyle.remove()
-      workingStyle.remove()
+      sheets.release()
       backgrounds.disposeLayerStyle()
       appearance.disposeStyle()
     })
@@ -358,9 +356,11 @@ module.exports = {
      * exist. The wording is therefore swapped one level down, on the lookup every
      * bound `t` dispatches through.
      *
-     * The swap is opt-in: with no phrase configured the shipped label is read
-     * exactly as it is. The effect beside it is opt-in in the same way — with
-     * `official` chosen, no rule is written and the shell keeps its own sweep.
+     * The swap is opt-in: with no phrase configured and the reader's own list as the
+     * only source, the shipped label is read exactly as it is — the model's clause is
+     * reason enough to install it, and it is drawn the moment one is there. The effect
+     * beside it is opt-in in the same way — with `official` chosen, no rule is written
+     * and the shell keeps its own sweep.
      */
     function syncRunningLabel() {
       workingStyle.textContent = workingEffectCss(working.settings())
@@ -368,7 +368,8 @@ module.exports = {
         runningLabelPatch()
         runningLabelPatch = null
       }
-      if (working.settings().texts.length === 0) return
+      const { source, texts } = working.settings()
+      if (texts.length === 0 && source !== 'reasoning') return
       runningLabelPatch = runningLabel.installRunningLabel(ctx.locale)
       if (runningLabelPatch === null) {
         ctx.logger.warn('dsh-custom-theme: this shell exposes no locale lookup the running label can be reworded through')

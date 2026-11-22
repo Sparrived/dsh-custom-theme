@@ -361,4 +361,6 @@ pnpm run test:effects
 
 This project is licensed under the [MIT License](LICENSE).
 
+Two pieces are ported from [dsh-claude-style](https://github.com/Nwflower/dsh-claude-style) (MIT, © Nwflower): how a clause is read out of a reasoning tail (`src/client/working/phrase.cjs`), and the idea of mounting stylesheets by rank (`src/client/shared/sheets.cjs`).
+
 Feel free to open an [Issue](https://github.com/Sparrived/dsh-custom-theme/issues) or submit a [Pull Request](https://github.com/Sparrived/dsh-custom-theme/pulls) to contribute new themes and enhancements!

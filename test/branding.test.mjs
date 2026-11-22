@@ -102,7 +102,10 @@ function heroWording(initial = { heroHeadline: "你好", heroBadge: "" }) {
 /* ─── The shipped state ─── */
 
 test("nothing configured leaves every surface as the shell draws it", () => {
-  const booted = boot()
+  // The rotation is the source here, with no phrase in it: that is the one state in
+  // which the label is not worth holding the lookup for at all (the reasoning source
+  // holds it and writes nothing until the model narrates something).
+  const booted = boot({ working: { texts: [], source: 'phrases' } })
   // No seat is filled in, so the shell's own mark, wordmark and fish keep their seats.
   assert.deepEqual(booted.registrations.filter((entry) => SEATS.includes(entry.options.name)), [])
   // The lookup is untouched: a shell with no wording choice configured reads exactly as

@@ -21,10 +21,10 @@ const HEATMAP_SELECTOR = '[data-dct-heatmap]'
 const HERO_SELECTOR = '[data-content-phase="hero"]'
 
 /**
- * @param deps - The composition root's context and teardown signal.
+ * @param deps - The composition root's context, teardown signal and sheet rack.
  * @returns `{ dispose }`.
  */
-function createPet({ ctx }) {
+function createPet({ ctx, sheets }) {
   // A host that cannot build SVG (a test double, or a shell without the DOM APIs)
   // gets no companion and no error: the rest of the plugin still boots.
   if (typeof document.createElementNS !== 'function' || typeof window.setTimeout !== 'function') {
@@ -34,11 +34,7 @@ function createPet({ ctx }) {
     // Without the media query there is no way to honour "reduce motion"; sit still.
   }
 
-  const style = document.createElement('style')
-  style.dataset.plugin = 'dsh-custom-theme'
-  style.dataset.role = 'pet'
-  style.textContent = PET_CSS
-  document.head.append(style)
+  const style = sheets.mount({ role: 'pet', text: PET_CSS })
 
   const t = typeof ctx.locale?.bind === 'function' ? ctx.locale.bind(LOCALE_NS) : (key) => key
   const card = createPetCard({ doc: document, label: t('petLabel') })

@@ -20,16 +20,14 @@ const { brandingCss, normalizeBranding } = require('./constants.cjs')
 const { readSavedBranding, writeSavedBranding } = require('./store.cjs')
 
 /**
- * @param deps - `ctx` (the shell's context) and `locale` (its dictionary service).
+ * @param deps - `ctx` (the shell's context), `locale` (its dictionary service) and
+ *   `sheets` (the mount rack the half's stylesheets stand in).
  * @returns `{ applyBranding, armWording, dispose }`.
  */
 module.exports = function (deps) {
-  const { ctx, locale } = deps
+  const { ctx, locale, sheets } = deps
 
-  const sheet = document.createElement('style')
-  sheet.dataset.plugin = 'dsh-custom-theme'
-  sheet.dataset.role = 'branding'
-  document.head.append(sheet)
+  const sheet = sheets.mount({ role: 'branding' })
 
   /** The choices in force, read by every part of the feature through this closure. */
   let settings = readSavedBranding()

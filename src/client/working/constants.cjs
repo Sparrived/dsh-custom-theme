@@ -35,6 +35,19 @@ const WORKING_SHIMMER_STYLES = ['matte', 'rainbow']
 const WORKING_SHIMMER_LABELS = { matte: 'workShimmerMatte', rainbow: 'workShimmerRainbow' }
 const WORKING_EFFECT_DEFAULT = 'official'
 const WORKING_SHIMMER_DEFAULT = 'matte'
+/**
+ * Where the label's wording comes from.
+ *
+ * `reasoning` draws the model's own clause out of the reasoning it is streaming
+ * (`working/feed.cjs`) and falls back to the rotation below whenever the model says
+ * nothing of the kind — every turn whose reasoning is written in Chinese, for one,
+ * since only an English progressive clause is read. `phrases` keeps the rotation
+ * alone, for a reader who would rather read their own words than the model's.
+ */
+const WORKING_SOURCES = ['reasoning', 'phrases']
+const WORKING_SOURCE_DEFAULT = 'reasoning'
+/** The locale key naming each source, in the order the control offers them. */
+const WORKING_SOURCE_LABELS = { reasoning: 'workSourceReasoning', phrases: 'workSourcePhrases' }
 /** Deeptop's own default colours, which its effect rules are written around. */
 const WORKING_COLOR_DEFAULT = '#4176e6'
 const WORKING_SWEEP_DEFAULT = '#5ee0ff'
@@ -67,6 +80,7 @@ function readSavedWorking() {
   const interval = Number(raw.interval)
   return {
     texts: normalizeWorkingTexts(raw.texts),
+    source: WORKING_SOURCES.includes(raw.source) ? raw.source : WORKING_SOURCE_DEFAULT,
     interval: WORKING_INTERVALS.includes(interval) ? interval : WORKING_INTERVAL_DEFAULT,
     // An unknown effect or shimmer is dropped rather than passed on: both end up in
     // a stylesheet, and only the listed ones have rules that reach it.
@@ -177,4 +191,4 @@ function workingEffectCss(working) {
   return `${rules.join('\n')}\n`
 }
 
-module.exports = { WORKING_KEY, WORKING_MAX_TEXTS, WORKING_MAX_LENGTH, WORKING_INTERVALS, WORKING_INTERVAL_DEFAULT, WORKING_EFFECTS, WORKING_EFFECT_LABELS, WORKING_SHIMMER_STYLES, WORKING_SHIMMER_LABELS, WORKING_EFFECT_DEFAULT, WORKING_SHIMMER_DEFAULT, WORKING_COLOR_DEFAULT, WORKING_SWEEP_DEFAULT, WORKING_HEX, normalizeWorkingTexts, readWorkingColor, readSavedWorking, RUNNING_LABEL_KEY, PHRASE_STREAK_GAP, WORKING_BAR, WORKING_BAND, WORKING_BAND_TEXT, WORKING_SPECTRUM, workingEffectCss }
+module.exports = { WORKING_KEY, WORKING_MAX_TEXTS, WORKING_MAX_LENGTH, WORKING_INTERVALS, WORKING_INTERVAL_DEFAULT, WORKING_EFFECTS, WORKING_EFFECT_LABELS, WORKING_SHIMMER_STYLES, WORKING_SHIMMER_LABELS, WORKING_EFFECT_DEFAULT, WORKING_SHIMMER_DEFAULT, WORKING_SOURCES, WORKING_SOURCE_DEFAULT, WORKING_SOURCE_LABELS, WORKING_COLOR_DEFAULT, WORKING_SWEEP_DEFAULT, WORKING_HEX, normalizeWorkingTexts, readWorkingColor, readSavedWorking, RUNNING_LABEL_KEY, PHRASE_STREAK_GAP, WORKING_BAR, WORKING_BAND, WORKING_BAND_TEXT, WORKING_SPECTRUM, workingEffectCss }

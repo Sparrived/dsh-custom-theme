@@ -16,14 +16,11 @@ const HEATMAP_ENTRY_ORDER = 35
 const HEATMAP_ROW_ID = 'custom-theme-heatmap'
 
 /**
- * @param {object} deps - The composition root's context and teardown signal.
+ * @param {object} deps - The composition root's context, teardown signal and sheet rack.
  * @returns {{dispose: () => void}} Removes the sheet and the slot registration.
  */
-function createHeatmap({ ctx, signal }) {
-  const style = document.createElement('style')
-  style.dataset.plugin = 'dsh-custom-theme'
-  style.dataset.role = 'heatmap'
-  style.textContent = HEATMAP_CSS
+function createHeatmap({ ctx, signal, sheets }) {
+  const style = sheets.mount({ role: 'heatmap', text: HEATMAP_CSS })
 
   const fallbackT = typeof ctx.locale?.bind === 'function'
     ? ctx.locale.bind(LOCALE_NS)
