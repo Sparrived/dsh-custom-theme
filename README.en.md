@@ -46,7 +46,7 @@ In **Settings → Theme & Background (主题与背景)**, an intuitive card-base
 
 #### Prism: More Than a Palette
 
-Choose a preset under **Settings → Theme & Background**: [Prism](themes/prism.css) for mist/ink violet, [Prism Obsidian](themes/prism-obsidian.css) for cool crystal/obsidian, or [Prism Alabaster](themes/prism-alabaster.css) for warm paper/charcoal. **Accent colour**: the row below the theme picker replaces only the action colour (buttons, links, focus ring) with a preset swatch or any colour you pick, while the canvas and text ladder stay the theme's. A pale pick is darkened until it still reads, and a dark one is lifted the same way; *Follow the theme* restores the theme's own colour.
+Choose a preset under **Settings → Theme & Background**: [Prism](themes/prism.css) for mist/ink violet, [Prism Obsidian](themes/prism-obsidian.css) for cool crystal/obsidian, or [Prism Alabaster](themes/prism-alabaster.css) for warm paper/charcoal. **Accent colour**: the row below the theme picker replaces only the action colour (buttons, links, focus ring) with a preset swatch or any colour you pick from the wheel that closes the strip — the wheel then wears that colour — while the canvas and text ladder stay the theme's. A pale pick is darkened until it still reads, and a dark one is lifted the same way; *Follow the theme* restores the theme's own colour.
 
 #### A pixel companion on the composer
 

@@ -145,6 +145,9 @@ html body :is(
 
 .dct-control { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; max-width: 100%; margin-left: auto; }
 .dct-wrap { flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 65%; }
+/* The accent strip needs the whole row: seven swatches plus the picker do not fit the 65% the
+   other rows give their controls, so this row unwraps the strip under its text when space runs out. */
+.dct-control.dct-accent-control { max-width: 100%; }
 
 /* Capsule Segmented Control */
 .dct-capsule-group {
@@ -199,19 +202,33 @@ html body :is(
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
 }
-.dct-accent {
-  width: 30px;
-  height: 26px;
-  padding: 2px;
-  border: 1px solid var(--dsw-alias-border-l1, currentColor);
-  border-radius: 7px;
-  background: var(--dsw-alias-bg-layer-2, transparent);
+/* The picker closes the strip: a colour wheel that wears the picked colour, with the native
+   input laid over it so one click opens the system dialog where the wheel stands. */
+.dct-capsule-radios { display: flex; align-items: center; gap: 2px; }
+.dct-accent-slot {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0 1px;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, #d9436a, #d98c1f, #2f9e5c, #2f6fd0, #7b4ed4, #d9436a);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
   cursor: pointer;
 }
-.dct-accent::-webkit-color-swatch-wrapper { padding: 0; }
-.dct-accent::-webkit-color-swatch { border: none; border-radius: 5px; }
-.dct-accent::-moz-color-swatch { border: none; border-radius: 5px; }
-.dct-accent:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4078c0); outline-offset: 2px; }
+.dct-accent-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dct-accent-slot:has(.dct-accent-input:focus-visible) { outline: 2px solid var(--dsw-alias-brand-primary, #4078c0); outline-offset: 2px; }
 
 /* Informative Detail Banner */
 .dct-detail-banner {

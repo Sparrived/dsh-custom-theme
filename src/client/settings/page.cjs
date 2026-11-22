@@ -41,13 +41,14 @@ module.exports = function (deps) {
   /**
    * Capsule / Segmented control:
    * Provides sleek pill-shaped toggle buttons for options with fixed choices.
+   *
+   * `trailing` is a guest control that belongs in the same pill without belonging to the
+   * choice — the accent's own colour picker: the options keep the radio group, and the
+   * guest closes the strip instead of standing on a line of its own.
    */
-  function Capsule({ value, options, onChange, disabled = false, size = 'normal', ariaLabel }) {
-    return h('div', {
-      className: `dct-capsule-group${size === 'small' ? ' dct-capsule-sm' : ''}`,
-      role: 'radiogroup',
-      'aria-label': ariaLabel,
-    }, options.map((opt) => {
+  function Capsule({ value, options, onChange, disabled = false, size = 'normal', ariaLabel, trailing = null }) {
+    const groupClass = `dct-capsule-group${size === 'small' ? ' dct-capsule-sm' : ''}`
+    const radios = options.map((opt) => {
       const isSelected = String(opt.value) === String(value)
       return h('button', {
         key: String(opt.value),
@@ -63,7 +64,11 @@ module.exports = function (deps) {
       },
       opt.icon ? h('span', { className: 'dct-capsule-icon', 'aria-hidden': true }, opt.icon) : null,
       h('span', { className: 'dct-capsule-text' }, opt.label))
-    }))
+    })
+    if (trailing === null) return h('div', { className: groupClass, role: 'radiogroup', 'aria-label': ariaLabel }, radios)
+    return h('div', { className: groupClass },
+      h('div', { className: 'dct-capsule-radios', role: 'radiogroup', 'aria-label': ariaLabel }, radios),
+      trailing)
   }
 
 function ThemeRow(props) {
@@ -323,6 +328,11 @@ function ThemeRow(props) {
     })),
   ]
 
+  // A colour the presets do not name is the user's own: its segment wears it, and only then
+  // does the wheel stop standing for "any colour".
+  const pickedAccent = normaliseAccent(accent)
+  const customAccent = pickedAccent !== '' && !ACCENT_PRESETS.some((preset) => normaliseAccent(preset.color) === pickedAccent)
+
   const onAccent = React.useCallback((value) => {
     const next = normaliseAccent(value)
     setAccent(next)
@@ -436,20 +446,24 @@ function ThemeRow(props) {
           h('div', { className: 'dct-text' },
             h('div', { className: 'dct-title' }, t('accent')),
             h('div', { className: 'dct-hint' }, t('accentHint'))),
-          h('div', { className: 'dct-control dct-wrap' },
+          h('div', { className: 'dct-control dct-wrap dct-accent-control' },
             h(Capsule, {
               value: accent,
               options: accentOptions,
               size: 'small',
               ariaLabel: t('accent'),
               onChange: onAccent,
-            }),
-            h('input', {
-              type: 'color',
-              className: 'dct-accent',
-              value: accent === '' ? '#5744a7' : accent,
-              'aria-label': t('accentCustom'),
-              onChange: (event) => onAccent(event.target.value),
+              trailing: h('label', {
+                className: 'dct-accent-slot',
+                title: t('accentCustom'),
+                style: customAccent ? { background: pickedAccent } : undefined,
+              }, h('input', {
+                type: 'color',
+                className: 'dct-accent-input',
+                value: customAccent ? pickedAccent : '#5744a7',
+                'aria-label': t('accentCustom'),
+                onChange: (event) => onAccent(event.target.value),
+              })),
             }))),
         h('div', { className: 'dct-row' },
           h('div', { className: 'dct-text' },
