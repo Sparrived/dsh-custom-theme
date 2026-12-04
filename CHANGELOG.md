@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-04
+
 ### Added
 
 - **输入框聚焦描边。** 「主题与背景 → 主题与色彩」可开关动态描边（默认开启），或将失焦收回延迟设为 0.0–1.0 秒（默认 0.3 秒）。
