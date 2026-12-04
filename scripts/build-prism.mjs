@@ -52,6 +52,7 @@ function tokens(colors, dark) {
     ['dct-prism-popup', dark ? '0 2px 6px #00000050, 0 12px 32px #00000080' : '0 2px 6px #17203214, 0 12px 32px #17203223'],
     ['dct-prism-sheen', dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.5)'],
     ['dct-prism-shade', dark ? 'rgba(0, 0, 0, 0.42)' : 'rgba(23, 32, 50, 0.16)'],
+    ['dct-prism-grain', dark ? '0.36' : '0.3'],
     // Asks the plugin's composer focus ring on; absent in every other theme.
     ['dct-focus-grow', '1'],
   ].map(([key, value]) => '  --' + key + ': ' + value + ';').join('\n')

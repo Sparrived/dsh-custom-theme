@@ -42,7 +42,7 @@ test('both palettes declare the same names, so neither mode inherits a stray val
 test('the control material and filled-action tokens ship with every sheet', async () => {
   for (const id of SHEETS) {
     const css = await read(id)
-    for (const token of ['dct-prism-sheen', 'dct-prism-shade', 'dsw-alias-button-info-fill', 'dsw-alias-state-business-primary']) {
+    for (const token of ['dct-prism-sheen', 'dct-prism-shade', 'dct-prism-grain', 'dsw-alias-button-info-fill', 'dsw-alias-state-business-primary']) {
       assert.ok(css.includes(`--${token}:`), `${id} is missing ${token}`)
     }
     for (const rule of ['button[type="submit"]', '[role="menuitem"]', ':focus-visible']) {

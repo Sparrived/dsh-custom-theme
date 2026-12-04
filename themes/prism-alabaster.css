@@ -54,6 +54,7 @@
   --dct-prism-popup: 0 2px 6px #17203214, 0 12px 32px #17203223;
   --dct-prism-sheen: rgba(255, 255, 255, 0.5);
   --dct-prism-shade: rgba(23, 32, 50, 0.16);
+  --dct-prism-grain: 0.3;
   --dct-focus-grow: 1;
 }
 
@@ -112,17 +113,18 @@
   --dct-prism-popup: 0 2px 6px #00000050, 0 12px 32px #00000080;
   --dct-prism-sheen: rgba(255, 255, 255, 0.14);
   --dct-prism-shade: rgba(0, 0, 0, 0.42);
+  --dct-prism-grain: 0.36;
   --dct-focus-grow: 1;
 }
 
 /* Keep layout, overflow and stacking in the shell's hands. */
 body [data-composer-card] {
   border-radius: 16px;
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2), var(--dct-prism-lift);
+  box-shadow: inset 0 1px 0 var(--dct-prism-sheen), inset 0 0 0 1px var(--dsw-alias-border-l2), var(--dct-prism-lift);
 }
 
 body [data-composer-card]:focus-within {
-  box-shadow: inset 0 0 0 1px var(--dct-prism-ring), 0 0 0 3px var(--dsw-alias-interactive-bg-hover-accent), var(--dct-prism-lift);
+  box-shadow: inset 0 1px 0 var(--dct-prism-sheen), inset 0 0 0 1px var(--dct-prism-ring), 0 0 0 3px var(--dsw-alias-interactive-bg-hover-accent), var(--dct-prism-lift);
 }
 
 body [data-composer-card] :is(button, input):focus-visible:not(:disabled, [aria-disabled="true"]),
@@ -224,7 +226,7 @@ body [data-composer-card] button[aria-haspopup="menu"]:active:not(:disabled, [ar
 body [role="menu"][data-trigger-menu],
 body [data-trigger-menu] [role="menu"] {
   border-radius: 10px;
-  box-shadow: var(--dct-prism-popup);
+  box-shadow: inset 0 1px 0 var(--dct-prism-sheen), var(--dct-prism-popup);
 }
 
 /* Settings tabs keep their native geometry and keyboard handling. */
@@ -254,11 +256,11 @@ body .dct-page [data-tabs="custom-theme-tabs"] button[role="tab"][aria-selected=
   background: var(--dsw-alias-bg-layer-3);
   border-color: var(--dsw-alias-border-l2);
   color: var(--dsw-alias-brand-primary);
-  box-shadow: var(--dct-prism-lift);
+  box-shadow: inset 0 1px 0 var(--dct-prism-sheen), var(--dct-prism-lift);
 }
 
 body .dct-page .dct-card {
-  box-shadow: var(--dct-prism-lift);
+  box-shadow: inset 0 1px 0 var(--dct-prism-sheen), var(--dct-prism-lift);
   border-radius: 14px;
 }
 

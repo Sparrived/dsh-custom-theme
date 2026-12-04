@@ -436,6 +436,26 @@ test('a painted zone takes the shell’s own rules and fades out of the picture'
   spread.dispose()
 })
 
+test('a painted picture carries the grain layer, with its strength left to the theme', () => {
+  const picture = { name: 'bg.jpg', opacity: 0.2, panelOpacity: 90, blur: 0, size: 'cover', position: 'center' }
+  const booted = boot({ backgrounds: { conversation: picture } })
+  const surface = zoneSurface('[class*="_centerCol"]')
+  const css = sheetCss(booted, 'background-layer')
+  const layer = surface.getAttribute('data-dct-layer')
+  assert.ok(layer !== null, 'the conversation surface got no picture layer')
+  assert.ok(css.includes(`[data-dct-layer="${layer}"]::after {`), `the picture got no grain layer: ${css}`)
+  // A theme decides how strong the grain is; this sheet only names the token. Baking a value in
+  // here would make the grain follow the background instead of the theme that asked for it.
+  assert.ok(css.includes('opacity: var(--dct-prism-grain, 0)'), 'the grain strength is hard-coded instead of left to the theme')
+  assert.ok(css.includes('mix-blend-mode: overlay'), 'the grain would lift or tint the picture instead of breaking up its steps')
+  booted.dispose()
+
+  // No picture, no grain: the layer belongs to the picture, not to the surface.
+  const bare = boot({})
+  assert.equal(sheetCss(bare, 'background-layer').includes('::after'), false, 'a zone with no picture wrote a grain layer')
+  bare.dispose()
+})
+
 test('a zone nested inside another writes its own fill instead of stacking it', () => {
   const picture = { name: 'bg.jpg', opacity: 0.25, panelOpacity: 91, blur: 0, size: 'cover', position: 'center' }
   const booted = boot({ backgrounds: { global: picture } })
