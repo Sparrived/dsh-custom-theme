@@ -64,10 +64,17 @@ function mockElectron() {
     hide() { this.shown = false }
     show() { this.shown = true; record.show += 1 }
     focus() { record.focused += 1 }
+    isFocused() { return this.focused === true }
     isMinimized() { return this.minimized }
     restore() { this.minimized = false }
     destroy() { this.destroyed = true; this.shown = false }
-    on() {}
+    on(event, listener) {
+      this.listeners ??= new Map()
+      if (!this.listeners.has(event)) this.listeners.set(event, [])
+      this.listeners.get(event).push(listener)
+      return this
+    }
+    emit(event, ...args) { for (const listener of [...(this.listeners?.get(event) ?? [])]) listener(...args) }
   }
   const electron = {
     Tray,
@@ -81,12 +88,25 @@ function mockElectron() {
     },
     app: { quit: () => { record.quit += 1 } },
     screen: {
-      getCursorScreenPoint: () => ({ x: 400, y: 600 }),
+      getCursorScreenPoint: () => record.cursor ?? { x: 400, y: 600 },
       getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
     },
   }
   const appWindow = () => new BrowserWindow({ url: 'dsh-app://app/index.html' })
   return { electron, record, appWindow, Tray }
+}
+
+/**
+ * Open the panel the way a tray click does and reveal it the way its document does.
+ * Every open makes a new window, so a test that acts twice has to ask for it twice.
+ */
+async function openPanel(tray, record) {
+  tray.emit('click')
+  await tick()
+  const popup = record.windows.find((candidate) => candidate.options?.url === undefined && !candidate.destroyed)
+  const own = { sender: popup.webContents, senderFrame: popup.webContents.mainFrame }
+  record.handlers.get('dct-tray:popup:ready')(own)
+  return { popup, own }
 }
 
 const CONFIG = { mode: 'install', popup: { html: 'C:\\plugin\\popup.html', preload: 'C:\\plugin\\popup-preload.cjs', partition: 'dct-tray-popup', width: 320, height: 420 } }
@@ -255,11 +275,65 @@ test('installing adopts the live tray: left click opens the popup, double click 
   assert.equal(record.deniedPermissions > 0, true)
   assert.equal(tray.emit('double-click'), 1)
   assert.equal(record.focused, 1)
+  assert.equal(popup.destroyed, true, 'a double click takes the panel it opened away and shows the app')
   const menu = tray.menu.template
   assert.equal(menu[0].label, '未读')
   assert.match(menu[1].label, /First · work/)
   assert.equal(menu.at(-1).label, '退出')
   assert.match(tray.tooltip, /1 未读/)
+  globalThis.__dctRuntimeTray = undefined
+})
+
+test('the panel survives the activation the shell hands back right after a tray click', async () => {
+  const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const { electron, record, appWindow, Tray } = mockElectron()
+  globalThis.__dctRuntimeTray = undefined
+  appWindow()
+  record.onEvaluate = (expression) => (expression.includes('__dctTraySnapshot') ? JSON.stringify(VIEW) : true)
+  const tray = new Tray()
+  await payload.call([tray], electron, CONFIG)
+  tray.emit('click')
+  await tick()
+  const popup = record.windows.find((candidate) => candidate.options?.url === undefined)
+  const ready = record.handlers.get('dct-tray:popup:ready')
+  ready({ sender: popup.webContents, senderFrame: popup.webContents.mainFrame })
+  assert.equal(popup.shown, true)
+  // Measured on a real Desktop: 70–200 ms after the click the shell restores the window that
+  // was active before it — our own main window — and the panel blurs before it can be used.
+  const focused = record.focused
+  popup.emit('blur')
+  await after(80)
+  assert.equal(popup.shown, true, 'the panel was closed while the user was still reaching for it')
+  assert.equal(record.focused, focused + 1, 'the panel takes the focus back instead')
+  // Once that moment has passed, a focus loss is the user clicking elsewhere.
+  await after(700)
+  popup.emit('blur')
+  assert.equal(popup.destroyed, true, 'a click elsewhere still dismisses the panel')
+  globalThis.__dctRuntimeTray = undefined
+})
+
+test('the click that dismissed the panel does not reopen it', async () => {
+  const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const { electron, record, appWindow, Tray } = mockElectron()
+  globalThis.__dctRuntimeTray = undefined
+  appWindow()
+  record.onEvaluate = (expression) => (expression.includes('__dctTraySnapshot') ? JSON.stringify(VIEW) : true)
+  const tray = new Tray()
+  await payload.call([tray], electron, CONFIG)
+  const { popup } = await openPanel(tray, record)
+  const windows = record.windows.length
+  // The tray icon takes the foreground before the click arrives: the panel blurs and goes, and
+  // the click that follows must not bring it back.
+  await after(700)
+  popup.emit('blur')
+  assert.equal(popup.destroyed, true)
+  tray.emit('click')
+  await tick()
+  assert.equal(record.windows.length, windows, 'the same click reopened the panel it had just closed')
+  // Any later click opens it again.
+  await after(400)
+  const reopened = await openPanel(tray, record)
+  assert.equal(reopened.popup.shown, true)
   globalThis.__dctRuntimeTray = undefined
 })
 
@@ -282,13 +356,39 @@ test('the popup is sized to its content, clamped to the work area, and only its 
   assert.equal(resize(own, 5000), true)
   assert.equal(popup.getBounds().height, 1040, 'the work area is the ceiling')
   assert.equal(resize(own, 'nonsense'), false)
-  tray.emit('click') // hides it
+  tray.emit('click') // closes it
   await tick()
-  tray.emit('click') // and this open already knows its height
-  await tick()
-  assert.equal(popup.shown, true)
+  assert.equal(popup.destroyed, true, 'a hidden window that is reused can be cloaked by the shell')
+  const reopened = await openPanel(tray, record) // a new window, and it already knows the height
+  assert.notEqual(reopened.popup, popup)
+  assert.equal(reopened.popup.shown, true)
   assert.equal(record.show, 2)
-  assert.equal(popup.getBounds().height, 1040)
+  assert.equal(reopened.popup.getBounds().height, 1040)
+  globalThis.__dctRuntimeTray = undefined
+})
+
+test('a height change keeps the panel where the tray icon was clicked', async () => {
+  const { electron, record, appWindow, Tray } = mockElectron()
+  globalThis.__dctRuntimeTray = undefined
+  appWindow()
+  record.onEvaluate = (expression) => (expression.includes('__dctTraySnapshot') ? JSON.stringify(VIEW) : true)
+  const tray = new Tray()
+  await payload.call([tray], electron, CONFIG)
+  record.cursor = { x: 400, y: 600 }
+  tray.emit('click')
+  await tick()
+  const popup = record.windows.find((candidate) => candidate.options?.url === undefined)
+  record.handlers.get('dct-tray:popup:ready')({ sender: popup.webContents, senderFrame: popup.webContents.mainFrame })
+  const opened = popup.getBounds()
+  const own = { sender: popup.webContents, senderFrame: popup.webContents.mainFrame }
+  // By now the pointer is inside the panel — that is where「更多」is clicked — and the view
+  // re-measures itself against a shorter list.
+  record.cursor = { x: 400, y: 300 }
+  assert.equal(record.handlers.get('dct-tray:popup:resize')(own, 220), true)
+  const shorter = popup.getBounds()
+  assert.equal(shorter.x, opened.x, 'the panel moved sideways')
+  assert.equal(shorter.height, 220)
+  assert.equal(shorter.y + shorter.height, opened.y + opened.height, 'the edge nearest the tray icon moved')
   globalThis.__dctRuntimeTray = undefined
 })
 
@@ -324,14 +424,52 @@ test('the popup IPC answers only its own document and dispatches fixed actions',
   const run = record.handlers.get('dct-tray:popup:run')
   await assert.rejects(() => run({ sender: {}, senderFrame: {} }, { type: 'newChat' }), /rejected/)
   assert.equal(await run({ sender: popup.webContents, senderFrame: popup.webContents.mainFrame }, { type: 'newChat' }), true)
-  assert.equal(await run({ sender: popup.webContents, senderFrame: popup.webContents.mainFrame }, { type: 'session', sessionId: 'a' }), true)
+  assert.equal(popup.destroyed, true, 'an accepted action takes the panel away before raising the window')
+  const second = await openPanel(tray, record)
+  assert.equal(await run(second.own, { type: 'session', sessionId: 'a' }), true)
   assert.equal(seen.length, 2)
   assert.match(seen[0], /__dctTrayAction/)
   // The action reaches the renderer as an object; the id is what the popup clicked.
   assert.deepEqual(delivered, [{ type: 'newChat' }, { type: 'session', sessionId: 'a' }])
-  const quit = record.handlers.get('dct-tray:popup:run')
-  await quit({ sender: popup.webContents, senderFrame: popup.webContents.mainFrame }, { type: 'quit' })
+  const third = await openPanel(tray, record)
+  await run(third.own, { type: 'quit' })
   assert.equal(record.quit, 1)
+  globalThis.__dctRuntimeTray = undefined
+})
+
+test('a session opened from the tray raises a main window the user had closed', async () => {
+  const { electron, record, appWindow, Tray } = mockElectron()
+  globalThis.__dctRuntimeTray = undefined
+  const window = appWindow()
+  record.onEvaluate = (expression) => (expression.includes('__dctTraySnapshot') ? JSON.stringify(VIEW) : true)
+  const tray = new Tray()
+  await payload.call([tray], electron, CONFIG)
+  tray.emit('click')
+  await tick()
+  const popup = record.windows.find((candidate) => candidate.options?.url === undefined)
+  const own = { sender: popup.webContents, senderFrame: popup.webContents.mainFrame }
+  record.handlers.get('dct-tray:popup:ready')(own)
+  const run = record.handlers.get('dct-tray:popup:run')
+  // Closing the window only hides it: its renderer is alive and takes the action, so without
+  // a raise the session would open where nobody can see it.
+  window.hide()
+  record.onEvaluate = () => false
+  assert.equal(await run(own, { type: 'session', sessionId: 'gone' }), false)
+  assert.equal(window.shown, false, 'a refused action raised the window')
+  assert.equal(popup.shown, true, 'a refused action closed the panel')
+  record.onEvaluate = (expression) => (expression.includes('__dctTraySnapshot') ? JSON.stringify(VIEW) : true)
+  assert.equal(await run(own, { type: 'session', sessionId: 'a' }), true)
+  assert.equal(window.shown, true, 'the session opened in a window nobody can see')
+  assert.equal(popup.destroyed, true, 'the panel stayed on top of the window it just raised')
+  const second = await openPanel(tray, record)
+  window.hide()
+  assert.equal(await run(second.own, { type: 'newChat' }), true)
+  assert.equal(window.shown, true, 'a new chat opened in a window nobody can see')
+  // The native menu's rows are the same story.
+  window.hide()
+  tray.menu.template[1].click()
+  await tick()
+  assert.equal(window.shown, true, 'a native menu row opened the session in a hidden window')
   globalThis.__dctRuntimeTray = undefined
 })
 

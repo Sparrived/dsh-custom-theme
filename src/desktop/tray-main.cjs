@@ -22,6 +22,19 @@ module.exports = function installRuntimeTray(electron, config) {
   const ROWS = [['unread', 3], ['recent', 4], ['more', 12]]
   const MAX_TEXT = 160
   const MAX_SNAPSHOT = 64 * 1024
+  /*
+   * How long after the panel appears a focus loss is read as the system's, not the user's.
+   *
+   * Clicking a tray icon makes the shell take the foreground; when it hands activation back
+   * it restores the window that was active before the click — this application's own main
+   * window — some 70–200 ms after the click. A plain "focus lost ⇒ dismiss" therefore closed
+   * the panel under the cursor before it could be used, which is what happened here. The
+   * panel takes the focus back for this window instead; a real click elsewhere comes later.
+   */
+  const FOCUS_GUARD = 600
+  const FOCUS_RETRIES = 3
+  /** How long after a focus loss closed the panel a tray click is read as the click that closed it. */
+  const TOGGLE_GRACE = 300
   const COLOR = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgba?\([0-9.,%\s/]{1,40}\))$/u
   const APP_URL = 'dsh-app://app'
   const WORD_KEYS = ['unread', 'recent', 'more', 'newChat', 'showMain', 'quit', 'back', 'empty', 'running']
@@ -48,6 +61,10 @@ module.exports = function installRuntimeTray(electron, config) {
   state.loaded ??= false
   state.pendingShow ??= false
   state.showTimer ??= null
+  state.shownAt ??= 0
+  state.refocus ??= 0
+  state.closedAt ??= 0
+  state.anchor ??= null
 
   const text = (value, cap = MAX_TEXT) => {
     const clean = typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim() : ''
@@ -146,6 +163,16 @@ module.exports = function installRuntimeTray(electron, config) {
     return true
   }
 
+  /**
+   * A native menu row: take the action, then raise the window if it worked.
+   *
+   * Closing the window only hides it — the renderer stays alive and takes the action — so
+   * without this the session opens where nobody can see it and the menu just disappears.
+   */
+  function openFromMenu(action) {
+    dispatch(action).then((done) => { if (done) showMain() }).catch(() => {})
+  }
+
   function menuTemplate(view) {
     const words = view?.words ?? FALLBACK_WORDS.zh
     const rows = []
@@ -157,14 +184,14 @@ module.exports = function installRuntimeTray(electron, config) {
         const parts = [row.status === 'running' ? '◉ ' : row.status === 'unread' ? '● ' : '', row.title, row.context === '' ? '' : ` · ${row.context}`, row.status === 'running' ? ` (${words.running})` : '']
         rows.push({
           label: text(parts.join('').replace(/&/gu, '&&'), 150),
-          click: () => { dispatch({ type: 'session', sessionId: row.sessionId }).catch(() => {}) },
+          click: () => { openFromMenu({ type: 'session', sessionId: row.sessionId }) },
         })
       }
     }
     if (rows.length === 0) rows.push({ label: words.empty, enabled: false })
     rows.push(
       { type: 'separator' },
-      { label: words.newChat, click: () => { dispatch({ type: 'newChat' }).catch(() => {}) } },
+      { label: words.newChat, click: () => { openFromMenu({ type: 'newChat' }) } },
       { label: words.showMain, click: () => showMain() },
       { type: 'separator' },
       { label: words.quit, click: () => electron.app.quit() },
@@ -181,10 +208,25 @@ module.exports = function installRuntimeTray(electron, config) {
     return parts.length === 0 ? base : `${base} — ${parts.join(' · ')}`
   }
 
-  function popupBounds(height = config.popup?.height ?? 420) {
+  /**
+   * Where the panel grows from: the tray icon, taken once per open.
+   *
+   * The cursor has to be read at the click, not at every measurement. Opening puts the
+   * panel under the cursor, so as soon as it is visible the pointer is *inside* it — and a
+   * menu that re-centred itself on a cursor inside itself would shift every time its
+   * content changed height, which is exactly what switching to `more` does.
+   */
+  function anchorNow() {
     const point = electron.screen.getCursorScreenPoint()
     const area = electron.screen.getDisplayNearestPoint(point).workArea
-    const width = Math.min(config.popup?.width ?? 320, area.width)
+    state.anchor = { point, area, width: Math.min(config.popup?.width ?? 320, area.width) }
+    return state.anchor
+  }
+
+  /** Bounds for one height, measured from the anchor: the edge nearest the tray icon stays put. */
+  function popupBounds(height = config.popup?.height ?? 420) {
+    const anchor = state.anchor ?? anchorNow()
+    const { point, area, width } = anchor
     const tall = Math.max(96, Math.min(Math.round(height) || 0, area.height))
     const x = Math.max(area.x, Math.min(point.x - Math.round(width / 2), area.x + area.width - width))
     const above = point.y - tall
@@ -224,7 +266,15 @@ module.exports = function installRuntimeTray(electron, config) {
     window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
     window.webContents.on('render-process-gone', () => { if (!window.isDestroyed()) window.destroy() })
     window.on('closed', () => { if (state.popup === window) { state.popup = null; state.loaded = false; state.pendingShow = false } })
-    window.on('blur', () => { if (!window.isDestroyed() && window.isVisible()) window.hide() })
+    window.on('blur', () => {
+      if (window.isDestroyed() || !window.isVisible()) return
+      if (Date.now() - state.shownAt < FOCUS_GUARD && state.refocus < FOCUS_RETRIES) {
+        state.refocus += 1
+        setTimeout(() => { if (!window.isDestroyed() && window.isVisible() && !window.isFocused()) window.focus() }, 30)
+        return
+      }
+      if (state.popup === window) { state.closedAt = Date.now(); closePanel() }
+    })
     state.popup = window
     window.loadFile(config.popup.html).catch(() => { if (!window.isDestroyed()) window.destroy() })
     return window
@@ -252,15 +302,26 @@ module.exports = function installRuntimeTray(electron, config) {
     state.pendingShow = false
     state.loaded = true
     popup.setBounds(popupBounds(state.height || (config.popup?.height ?? 420)))
-    if (!popup.isVisible()) popup.show()
+    if (!popup.isVisible()) {
+      state.shownAt = Date.now()
+      state.refocus = 0
+      popup.show()
+    }
   }
 
   async function togglePopup() {
     const existing = state.popup
     if (existing !== null && !existing.isDestroyed() && existing.isVisible()) {
-      existing.hide()
+      closePanel()
       return
     }
+    // Clicking the tray icon while the panel is open takes the foreground first: the panel
+    // blurs and goes, and only then does the click arrive — which would reopen what the very
+    // same click just closed.
+    if (Date.now() - state.closedAt < TOGGLE_GRACE) return
+    // Anchored before the first await: by the time the snapshot answers, the cursor is no
+    // longer on the tray icon.
+    anchorNow()
     state.view = (await snapshot()) ?? state.view
     const popup = popupWindow()
     state.pendingShow = true
@@ -315,15 +376,18 @@ module.exports = function installRuntimeTray(electron, config) {
     handle('dct-tray:popup:run', async (event, action) => {
       if (!ownsPopup(event)) throw new Error('rejected tray popup sender')
       const type = identity(action?.type)
-      if (type === 'dismiss') { state.popup?.hide(); return true }
-      if (type === 'showMain') return showMain()
+      if (type === 'dismiss') { closePanel(); return true }
+      if (type === 'showMain') return revealMain()
       if (type === 'quit') { electron.app.quit(); return true }
       const done = await dispatch(action)
-      if (done && type === 'session') state.popup?.hide()
+      // The panel goes first: one still up when the main window takes the foreground blurs,
+      // and the focus guard would pull the foreground back to it. A session or a new chat
+      // that opened in a hidden window is not "opened" — the window comes up with it.
+      if (done) revealMain()
       return done
     })
     const hide = 'dct-tray:popup:hide'
-    const listener = (event) => { if (ownsPopup(event)) state.popup?.hide() }
+    const listener = (event) => { if (ownsPopup(event)) closePanel() }
     electron.ipcMain.removeListener(hide, listener)
     electron.ipcMain.on(hide, listener)
     state.channels.push(hide)
@@ -390,12 +454,38 @@ module.exports = function installRuntimeTray(electron, config) {
     state.originals = []
   }
 
+  /**
+   * Take the panel window away instead of hiding it.
+   *
+   * A hidden window that is reused can end up cloaked by the shell — the user moved to another
+   * virtual desktop after it was made, say — and a cloaked window still reports itself visible
+   * and focused while drawing nothing at all, which is a panel that "opens and vanishes". A
+   * window made at the click always belongs to the desktop the user is looking at; the
+   * remembered height and the document's own measurement keep every open like the first one.
+   */
+  function closePanel() {
+    const window = state.popup
+    state.popup = null
+    state.loaded = false
+    state.pendingShow = false
+    if (state.showTimer !== null) { clearTimeout(state.showTimer); state.showTimer = null }
+    if (window !== null && !window.isDestroyed()) window.destroy()
+  }
+
+  /** Close the panel and raise the main window — in that order, so the panel cannot fight for focus. */
+  function revealMain() {
+    closePanel()
+    return showMain()
+  }
+
   async function adopt(tray) {
     if (!alive(tray)) return false
     tray.removeAllListeners('click')
     tray.removeAllListeners('double-click')
     tray.on('click', () => { togglePopup().catch(() => {}) })
-    tray.on('double-click', () => { showMain() })
+    // A double click also delivers the click above, which opens the panel first. The main
+    // window is what the user asked for, and the panel must not stay on top of it.
+    tray.on('double-click', () => { revealMain() })
     await refresh(true)
     return true
   }
@@ -406,6 +496,7 @@ module.exports = function installRuntimeTray(electron, config) {
     state.pendingShow = false
     state.loaded = false
     state.height = 0
+    state.anchor = null
     unwatchPrototype()
     for (const name of state.channels) if (!name.endsWith(':hide')) electron.ipcMain.removeHandler(name)
     state.channels = []
