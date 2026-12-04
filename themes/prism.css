@@ -62,6 +62,8 @@
   --dct-prism-grain: 0.3;
   /* Asks the plugin's composer ring on; absent in every other theme. */
   --dct-focus-grow: 1;
+  /* Asks the plugin's near-field edge light on; absent in every other theme. */
+  --dct-near-field: 1;
 }
 
 :root[data-theme="dark"] {
@@ -121,6 +123,7 @@
   --dct-prism-shade: rgba(0, 0, 0, 0.42);
   --dct-prism-grain: 0.36;
   --dct-focus-grow: 1;
+  --dct-near-field: 1;
 }
 
 /* Every raised surface is lit from its own top edge: one hairline, then the

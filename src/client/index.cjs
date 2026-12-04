@@ -136,6 +136,7 @@ const createWorkingFeed = require('./working/feed.cjs')
 const createRunningLabel = require('./working/label.cjs')
 const createHeatmap = require('./heatmap/index.cjs')
 const { createFocusRing, ringGeometry } = require('./focus/ring.cjs')
+const { createNearRim } = require('./near/rim.cjs')
 const createPet = require('./pet/index.cjs')
 const createSettingsPage = require('./settings/page.cjs')
 const { createTrayHooks, trayPresentation } = require('./tray/hooks.cjs')
@@ -198,6 +199,14 @@ module.exports = {
       win: window,
       sheets,
       enabled: () => window.getComputedStyle(document.body).getPropertyValue('--dct-focus-grow').trim() !== '',
+    })
+    // The pointer's near-field edge light: one fixed overlay rather than a decoration on each
+    // card, and only while a theme declares `--dct-near-field`.
+    const nearRim = createNearRim({
+      doc: document,
+      win: window,
+      sheets,
+      enabled: () => window.getComputedStyle(document.body).getPropertyValue('--dct-near-field').trim() !== '',
     })
 
     // The runtime tray pulls through two globals; installing them costs nothing when
@@ -269,6 +278,7 @@ module.exports = {
       branding.dispose()
       heatmap.dispose()
       focusRing?.dispose()
+      nearRim?.dispose()
       pet.dispose()
       sheets.release()
       backgrounds.disposeLayerStyle()

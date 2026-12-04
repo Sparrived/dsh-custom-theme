@@ -28,6 +28,7 @@ const SHEET_RANK = Object.freeze({
   branding: 40,
   working: 50,
   'focus-ring': 60,
+  near: 65,
   heatmap: 70,
   pet: 80,
 })

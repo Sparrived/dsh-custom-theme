@@ -128,6 +128,7 @@ knows how they fit together.
 | `settings/page.cjs` | the settings page itself |
 | `update/client.cjs` | the update snapshot and its two actions |
 | `update/rows.cjs` | the update rows on the plugin manager's page |
+| `near/rim.cjs` | the pointer's near-field edge light: the surfaces it lights, the falloff, and the one fixed overlay that draws it |
 
 ## Optional runtime tray
 

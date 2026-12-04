@@ -37,3 +37,9 @@
   --dsw-alias-state-warn-primary: #ffd866;
   --dsw-specific-sidebar-fill: #262326;
 }
+
+/* The pointer's near-field edge light (src/client/near/rim.cjs): a 1px hairline on the edge
+ * facing the cursor, within 220px. Remove both declarations to turn it off for this theme. */
+:root { --dct-near-field: 1; }
+:root[data-theme="dark"] { --dct-near-field: 1; }
+

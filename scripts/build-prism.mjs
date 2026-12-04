@@ -55,6 +55,8 @@ function tokens(colors, dark) {
     ['dct-prism-grain', dark ? '0.36' : '0.3'],
     // Asks the plugin's composer focus ring on; absent in every other theme.
     ['dct-focus-grow', '1'],
+    // Asks the plugin's near-field edge light on; absent in every other theme.
+    ['dct-near-field', '1'],
   ].map(([key, value]) => '  --' + key + ': ' + value + ';').join('\n')
 }
 

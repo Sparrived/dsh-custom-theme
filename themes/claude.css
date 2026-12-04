@@ -242,3 +242,9 @@
   --dsw-specific-sidebar-nav-item-hover: #323232;
   --dsw-specific-tip: #282828;
 }
+
+/* The pointer's near-field edge light (src/client/near/rim.cjs): a 1px hairline on the edge
+ * facing the cursor, within 220px. Remove both declarations to turn it off for this theme. */
+:root { --dct-near-field: 1; }
+:root[data-theme="dark"] { --dct-near-field: 1; }
+

@@ -56,6 +56,7 @@
   --dct-prism-shade: rgba(23, 32, 50, 0.16);
   --dct-prism-grain: 0.3;
   --dct-focus-grow: 1;
+  --dct-near-field: 1;
 }
 
 :root[data-theme="dark"] {
@@ -115,6 +116,7 @@
   --dct-prism-shade: rgba(0, 0, 0, 0.42);
   --dct-prism-grain: 0.36;
   --dct-focus-grow: 1;
+  --dct-near-field: 1;
 }
 
 /* Keep layout, overflow and stacking in the shell's hands. */
