@@ -9,7 +9,7 @@ User CSS Themes · Multi-Zone Wallpaper Workbench · Cosmic Particle Reasoning S
 [![npm version](https://img.shields.io/npm/v/dsh-custom-theme.svg?style=flat-square)](https://www.npmjs.com/package/dsh-custom-theme)
 [![license](https://img.shields.io/npm/l/dsh-custom-theme.svg?style=flat-square)](https://github.com/Sparrived/dsh-custom-theme/blob/main/LICENSE)
 [![DSH Compatibility](https://img.shields.io/badge/DSH-0.2.1+-blue.svg?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![Tests Passing](https://img.shields.io/badge/tests-271%20passed-brightgreen.svg?style=flat-square)](https://github.com/Sparrived/dsh-custom-theme)
+[![Tests](https://img.shields.io/badge/tests-node%20--test-brightgreen.svg?style=flat-square)](#-testing--verification)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/Sparrived/dsh-custom-theme/pulls)
 
 **English** | [简体中文](README.md)
@@ -24,13 +24,13 @@ DeepSeek Harness natively provides only three fixed appearances: Light, Dark, an
 
 - 🎨 **User-Editable CSS Theme Directory**: Drop any `.css` stylesheet into the theme folder for instant hot-reloading; includes bundled **Atom One Dark**, **Monokai Pro**, **Gov**, **Claude**, and **Prism** presets.
 - 🖼️ **Multi-Zone Wallpaper Workbench**: Segment the window into 6 distinct interactive visual regions (Global Viewport, Window Bar, Sidebar, Conversation Stream, Composer Seat, Dock Panel) with independent image, cover/contain sizing, positioning, opacity, and Gaussian blur controls.
-- 🌌 **Cosmic Starfield & Deep-Sea Reasoning Slider**: Replaces plain model menu rows with an interactive particle physics slider featuring **Codex Starfield** (22 phase-decorrelated drifting stars, dynamic nebula ramp, energy glow) and **DeepSeek Abyssal Whale** visual themes.
+- 🌌 **Multi-Theme Reasoning Slider**: Replaces plain model menu rows with an interactive particle physics slider featuring **Codex Starfield**, **DeepSeek Abyssal Whale**, **Gemini Dot Matrix**, **Claude Terracotta Spark**, and **MiniMax Voiceprint** visual themes.
 - ✍️ **Conversation Line Spacing**: Fine-tune conversation line spacing under Settings → Theme & Background → Typography. Font families and sizes are configured in the built-in General settings.
 - 🏷️ **Custom Branding & CSS**: Replace the sidebar brand (wordmark, mark) and the welcome header (headline, badge, mark) outright, with three verbatim stylesheet boxes and stable `data-dct-*` hooks.
 - 💬 **Working Status Phrases & Shimmer Effects**: Rotate custom thinking phrases (e.g., "Deep-diving...", "Roaming the stars...", "Pondering...") with adjustable intervals; choose from Official sweep, Matte shimmer, Rainbow spectrum, Static, or Hidden modes.
 - 🧠 **Automatic Reasoning Level Patching for 3rd-Party Models**: Automatically equips custom/third-party models in `cordis.patch.yml` that declare no effort levels with `off / low / high / max` controls, complete with byte-for-byte backup and rollback safety.
 - 🔥 **Start-Page Usage Heatmap**: Shows the last 26 weeks of local session usage in one card between the greeting and the composer — six stat cells (cache hit rate included) above a 26-week heatmap labelled by month and weekday, with an intensity legend; switch between All / 30d / 7d or turn it off independently.
-- ⚡ **Zero External Dependencies · Ultra-Lightweight**: Built entirely with native platform APIs, backed by 236 automated unit and Chromium CDP browser smoke tests for jitter-free rendering.
+- ⚡ **Inference speed**: Request a service tier for selected OpenAI / Codex routes. Use the lightning button in the model menu to override it for one session without changing reasoning effort.
 
 ---
 
@@ -127,9 +127,34 @@ In the model selector menu, the default static effort row is upgraded to an inte
   <p><i>Codex Starfield: 22 phase-decorrelated drifting particles, nebula gradient fill, and dynamic energy ambience</i></p>
 </div>
 
-- **Dual Aesthetic Themes**: Switch between **Codex Starfield** (cosmic nebula & stars) and **DeepSeek Abyssal** (deep-sea cyan glow with a swimming whale track).
+<div align="center">
+  <img src="docs/images/reasoning-slider-minimax.png" alt="MiniMax voiceprint slider at every level, light and dark" width="820" />
+  <p><i>MiniMax Voiceprint: a wave that swells from a murmur at the left to full height at the right, with the knob as its playhead; at the louder levels a cool halo (violet to cyan) blooms behind it, pixels fly off it, and the knob's gradient ring lights up</i></p>
+</div>
+
+- **Five Aesthetic Themes**: Switch between **Codex Starfield**, **DeepSeek Abyssal**, **Gemini Dot Matrix**, **Claude Terracotta Spark**, and **MiniMax Voiceprint**.
 - **Silky Interactions**: Smooth continuous drag, magnetic tick-snapping, and full keyboard navigation (`Arrow keys` for steps, `Home`/`End` to jump).
 - **Universal Sync**: Maps transparently across `off`, `low`, `high`, and `max`, directly updating the underlying model execution context.
+
+#### Inference speed, independent of reasoning effort
+
+1. Enable **Inference speed** in Plugins, then open **Settings → Theme & background → Creative components → Inference speed**. The allowlist starts empty. No requests change by default.
+2. Choose a configured provider and explicitly select one model or **All compatible models**. For shared gateways, prefer specific Codex models. Click **Add**, set the default and overrides, then **Save**. Changes begin with the next request.
+3. Click the bolt beside the reasoning label to cycle **Standard (outline) → Fast (solid) → Ultrafast (double) → Standard** without leaving the model menu. Returning to the configured tier clears the session override. Without the slider, click the standalone inference speed row instead.
+
+Fast and Ultrafast give the bolt and knob a matching pulse and play ambient effects such as MiniMax voice bars at 1.5× and 2× their usual rates. These are animation rates, not speed or billing guarantees. Reduced motion keeps the distinct icons without adding motion or accelerating the slider.
+
+| Preference | Root JSON field | Meaning |
+| --- | --- | --- |
+| Standard (initial tier) | Remove `service_tier` | No express service requested. Legacy `default` values also resolve to Standard. |
+| Fast | `"service_tier": "priority"` | May consume more quota |
+| Ultrafast (experimental) | `"service_tier": "ultrafast"` | Only some Codex services support it. May be rejected or consume more quota |
+
+Within the allowlist, precedence is **session > model > provider > allowlist default**. Inherit falls through to the next rule. A session override follows that live session across eligible routes and ends when the session is released, the row is unloaded or the Host restarts. This is a **request preference**, not the actual tier: AMKR account policy may override it. The plugin does not select accounts, manage billing, or alter models, effort, prompts or headers.
+
+Tested on DSH `0.3.0-rc.4` with pi-ai `1.9.0`: `openai-responses`, `openai-completions` and native `openai-codex-responses` (including WebSocket). Only marked Agent Loop inference calls qualify. The adapter uses internal interfaces; detected incompatibilities leave requests unchanged and raise a warning.
+
+**Moving from DEP:** update `dsh-extra-prompt` and this theme together so only one bundle declares `extra-service-tier`. Keeping that id preserves the allowlist, defaults and row switch. DEP is optional and continues to own audio replay.
 
 ---
 
@@ -327,6 +352,7 @@ dsh-custom-theme/
 │   ├── themes.mjs               # Pure theme rules (sanitization, MIME sniffing, bounds)
 │   ├── effort-levels.mjs        # AST & text surgery on cordis.patch.yml
 │   ├── update.mjs               # npm Registry client and cache manager
+│   ├── service-tier/            # Independent speed row, session preferences and authenticated API
 │   └── client/                  # Browser frontend source (modular CommonJS components)
 ├── lib/
 │   └── client.js                # Bundled frontend module (lazy-loaded by DSH Web GUI)
@@ -334,7 +360,7 @@ dsh-custom-theme/
 └── test/                        # Complete test suite: Unit tests + Real Chromium CDP browser tests
 ```
 
-- **Strict Tier Isolation**: The Host half imports only `node:` builtins; the Browser half uses the shell's built-in React runtime without introducing external dependencies.
+- **Layer isolation**: The Host uses Node builtins and, for inference speed, DSH-provided `dsh-llm` and `schemastery` peers. The browser uses the shell's React runtime.
 - **Additive Toward the Shell**: Custom branding occupies the brand seats the shell itself declares (shadowing the official occupant at a lower priority) and reuses its dictionary lookup — the official artwork is never copied and no shell component is rewritten.
 - **Zero Paint Penalty**: Wallpapers run inside isolated pseudo-element stacking contexts with `requestAnimationFrame` batching, maintaining steady 60fps scrolling and streaming.
 
@@ -342,7 +368,7 @@ dsh-custom-theme/
 
 ## 🧪 Testing & Verification
 
-Every feature is rigorously verified through an automated test suite containing 235 tests:
+Run `node --test test/service-tier.test.mjs` in a DSH terminal to capture final HTTP and WebSocket requests on loopback. Set `DEP_TEST_ROOT` to the DEP checkout to include audio replay. The test uses temporary storage and synthetic credentials, never the live profile. It skips outside DSH when `DSH_INSTALL_DIR` is absent.
 
 ```bash
 # Run all unit tests and architectural boundary checks

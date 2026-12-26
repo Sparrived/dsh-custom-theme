@@ -1,8 +1,9 @@
 # Architecture
 
 `dsh-custom-theme` is one npm package that runs in two places at once. The **Host
-half** is a Cordis row loaded by the DSH profile; the **Browser half** is a client
-module the Web GUI loads into its own page. They meet at one prefix route.
+half** is a set of Cordis rows loaded by the DSH profile; the **Browser half** is a client
+module the Web GUI loads into its own page. Theme assets use the theme route;
+inference speed uses the authenticated Connection API and Cordis configuration.
 
 This document is the map: what each layer may do, where a change belongs, and which
 checks hold the shape in place.
@@ -11,11 +12,11 @@ checks hold the shape in place.
 
 | Half | Source | Ships as | Runs in | Owns |
 | --- | --- | --- | --- | --- |
-| Host | `src/index.mjs` + `src/host/`, `src/themes.mjs`, `src/effort-levels.mjs`, `src/update.mjs` | `src/index.mjs` (plain ESM, no build) | the DSH process, as a Cordis row | the theme and background directories, the profile's patch file, the update check, and the one HTTP route |
-| Browser | `src/client/` (47 CommonJS modules) | **one** linked file, `lib/client.js` | the Web GUI page, as a lazy client module | everything the user sees: the settings page, the painted backgrounds, the appearance sheet, the slider, the branding, the start-page heatmap, the strings |
+| Host | `src/index.mjs`, `src/host/`, feature subpaths including `src/service-tier/` | plain ESM, no build | the DSH process, as Cordis rows | theme and background storage, effort levels, speed preferences, updates and HTTP endpoints |
+| Browser | `src/client/` (CommonJS modules) | **one** linked file, `lib/client.js` | the Web GUI page, as a lazy client module | the settings page, painted backgrounds, the appearance sheet, the slider, the speed picker, branding, start-page heatmap and strings |
 
-Both are zero-dependency. The package installs nothing: `react` and `react-dom` are
-seeded into the page by the shell, and the Host half imports only `node:` builtins.
+The shell supplies React and the Host peers used by the optional speed row.
+Neither half imports DEP. Its audio row can be installed or removed independently.
 
 ## Why the browser half is one file
 
@@ -63,6 +64,8 @@ test/browser/               fixtures that need a real browser
 | `host/urls.mjs` | the route prefix and the URL one stored picture is served at |
 | `host/http.mjs` | `send`, `decodePath`, `readJson` — the small HTTP layer |
 | `host/route.mjs` | the handler for the whole subtree under the prefix |
+| `service-tier/index.mjs` | `extra-service-tier` (the original DEP patch id); Cordis allowlist, session overrides and the authenticated `/api/dsh-custom-theme/service-tier` POST |
+| `shared/pi-payload.mjs` | per-dispatch snapshot view for pi-ai; shares a versioned adapter-local wrapper with DEP audio when both are present, and restores the original method on last release |
 | `host/themes-store.mjs` | seeding the bundled stylesheets, listing and reading them |
 | `host/backgrounds-store.mjs` | listing pictures, serving one, storing an upload |
 | `host/profile.mjs` | finding the profile's patch file, and the reasoning-level switch |
@@ -124,6 +127,7 @@ knows how they fit together.
 | `effort/slider.cjs` | the control itself: the track, its layers, the drag and the keyboard path |
 | `effort/messages.cjs` | the control's strings, and the settings row that switches the feature |
 | `effort/entry.cjs` | the slot entry the row registers, and the context a slot does not carry |
+| `speed/` | Cordis settings form and session-scoped three-state button in the model menu. Only the open menu's confirmed preference is shared with the slider; its animation rate never writes reasoning effort. |
 | `settings/styles.cjs` | `PAGE_CSS` |
 | `settings/page.cjs` | the settings page itself |
 | `update/client.cjs` | the update snapshot and its two actions |
@@ -159,8 +163,8 @@ removed archive-patch path from coming back.
 
 ## The rules
 
-1. **One direction between the halves.** The browser half reaches the Host half only
-   through the documented route. The Host half never imports `src/client/`, never
+1. **One direction between the halves.** The browser uses the documented routes
+   and DSH configuration service. The Host half never imports `src/client/`, never
    imports `lib/client.js`, and never sends the page anything but JSON, CSS or
    image bytes.
 2. **No cycles.** A cycle makes load order load-bearing and is invisible in review —
@@ -178,9 +182,10 @@ removed archive-patch path from coming back.
    through the `ctx` it was handed, below the shell's own occupant, and gives them
    back in the teardown the entry calls. Nothing else about a feature is registered
    outside the entry.
-4. **No runtime dependencies.** The Host half imports `node:` builtins only; the
-   browser half imports `react` and `react-dom` only, and the build refuses anything
-   else, because the page has nothing else to give.
+4. **No separate third-party runtime.** The speed row uses the Host's own
+   `@deepseek-ai/dsh-llm` and `@deepseek-ai/schemastery` peers. Browser code uses
+   the shell's React and React DOM; the existing settings tab strip can also
+   use the shell's optional primitives. The linker enforces the external allowlist.
 5. **Effects are owned.** Anything a feature installs — an observer, a listener, a
    `<style>`, an override layer — is undone by the entry's teardown effect, in the
    reverse order it was installed. A disposer is installed by the *first apply*, after

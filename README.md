@@ -9,7 +9,7 @@
 [![npm version](https://img.shields.io/npm/v/dsh-custom-theme.svg?style=flat-square)](https://www.npmjs.com/package/dsh-custom-theme)
 [![license](https://img.shields.io/npm/l/dsh-custom-theme.svg?style=flat-square)](https://github.com/Sparrived/dsh-custom-theme/blob/main/LICENSE)
 [![DSH Compatibility](https://img.shields.io/badge/DSH-0.2.1+-blue.svg?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![Tests Passing](https://img.shields.io/badge/tests-271%20passed-brightgreen.svg?style=flat-square)](https://github.com/Sparrived/dsh-custom-theme)
+[![Tests](https://img.shields.io/badge/tests-node%20--test-brightgreen.svg?style=flat-square)](#-质量与测试)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/Sparrived/dsh-custom-theme/pulls)
 
 [English](README.en.md) | **简体中文**
@@ -24,13 +24,13 @@ DeepSeek Harness 原生仅提供亮色、暗色与跟随系统三种预设，缺
 
 - 🎨 **用户专属 CSS 主题目录**：直接将 `.css` 放入主题目录即可生效，支持实时扫描与热加载，内置 **Atom One Dark**、**Monokai Pro**、**Gov**、**Claude** 与 **Prism** 预设。
 - 🖼️ **多分区壁纸工作台**：独创窗口 6 大独立区域（整体、标题栏、侧边栏、会话区、对话框、工具面板）分层壁纸设定，支持独立覆盖、对齐、透明度与背景虚化。
-- 🌌 **星空与深海·推理等级滑条**：移植并升级物理流光滑条，包含 **Codex 星空星轨** 与 **DeepSeek 深海游鲸** 两套动态粒子主题，拖拽顺滑、能量澎湃。
+- 🌌 **多主题·推理等级滑条**：移植并升级物理流光滑条，内置 **Codex 星空星轨**、**DeepSeek 深海游鲸**、**Gemini 四色点阵**、**Claude 陶土星芒** 与 **MiniMax 渐变声波** 五套主题，拖拽顺滑、能量澎湃。
 - ✍️ **正文行距微调**：在「设置 → 主题与背景 → 排版」微调会话正文行距；字体和字号在官方「通用设置」调整。
 - 🏷️ **界面定制与自定义 CSS**：侧边栏品牌（文字、图标）与欢迎标题（标题、徽章、图标）可整体替换，并附三个原样注入的 CSS 编辑框与稳定的 `data-dct-*` 钩子。
 - 💬 **思考状态文案与光效**：支持自定义模型思考时的文字并实现多词轮播；内置官方扫光、哑光流光、七彩炫光、静态及隐藏等多种光效。
 - 🧠 **第三方模型推理档位自动补全**：自动为未声明推理档位的第三方模型注入 `off / low / high / max` 档位配置，附带字节级安全备份与回滚机制。
 - 🔥 **开始页用量热力图**：在欢迎语与输入框之间用一张卡片展示最近 26 周的本地会话用量，上半部分是六个统计格（含缓存命中率），下半部分是带月份、星期与深浅图例的 26 周热力图；支持全部 / 30 天 / 7 天统计与独立开关。
-- ⚡ **零外部依赖 · 极速轻量**：纯原生实现，不引入额外第三方运行时包，236 自动化测试保证极致稳定性与无闪烁渲染。
+- ⚡ **推理速度**：给指定 OpenAI / Codex 路由设置请求偏好；在模型菜单中点击闪电临时切换，不改变推理等级。
 
 ---
 
@@ -135,9 +135,34 @@ DeepSeek Harness 原生仅提供亮色、暗色与跟随系统三种预设，缺
   <p><i>Codex 星空：包含 22 个相位独立解耦的星轨粒子、动态星云渐变与能量辉光</i></p>
 </div>
 
-- **双重主题风格**：可在设置中自由切换「Codex 星空」或「DeepSeek 深海游鲸」。
+<div align="center">
+  <img src="docs/images/reasoning-slider-minimax.png" alt="MiniMax 声波滑条的四档与明暗配色" width="820" />
+  <p><i>MiniMax 声波：声纹从左端的低语渐强到右端的满音量，滑块是播放头；高档位时声纹外泛起品牌冷色的光晕（紫→青），像素火星随之升起，旋钮的渐变环随档位点亮</i></p>
+</div>
+
+- **五套主题风格**：可在设置中自由切换「Codex 星空」「DeepSeek 深海」「Gemini 四色点阵」「Claude 陶土星芒」或「MiniMax 声波」。
 - **丝滑控制**：支持指针平滑拖拽与直接点击档位吸附；支持键盘方向键步进、`Home`/`End` 快速跳转。
 - **自动适配**：原生支持 `off`、`low`、`high`、`max` 四档，无缝同步至底层模型 API 调用。
+
+#### 推理速度 · 独立于推理等级
+
+1. 在「插件」中开启主题的 **推理速度** 行，再进 **设置 → 主题与背景 → 创意组件 → 推理速度**。初始白名单为空，默认不改变任何请求。
+2. 从 DSH 目录选择供应商，再明确选择一个模型或「全部兼容模型」，点 **添加**。同一网关代理多类模型时，建议只选目标 Codex 模型。设置默认档位和各行覆盖，点 **保存**；下一次请求生效。
+3. 打开模型菜单，点击「推理等级」左侧的闪电，直接循环 **标准（空心）→ 快速（实心）→ 极速（双闪电）→ 标准**。菜单保持打开，切回配置档位时自动取消会话覆盖。没有主题滑条时，点击独立的「推理速度」行也能切换。
+
+快速和极速会让闪电与滑块同步发光，并分别以原节奏的 1.5 倍、2 倍播放推理条的环境动画（如 MiniMax 声纹）。这只是动效倍率，不代表模型实际速度或额度倍率。开启系统「减少动态效果」时不额外加速，仍可通过图标区分档位。
+
+| 档位 | 最终 JSON 根字段 | 说明 |
+| --- | --- | --- |
+| 标准（初始档） | 删除 `service_tier` | 不主动请求高速服务；旧配置的 `default` 也按标准处理 |
+| 快速 | `"service_tier": "priority"` | 可能消耗更多额度 |
+| 极速（实验性） | `"service_tier": "ultrafast"` | 仅部分 Codex 服务支持，可能被拒绝或消耗更多额度 |
+
+只在白名单内按 **当前会话 > 具体模型 > 供应商 > 白名单默认档位** 取值。「继承」继续查下一层；临时选择随活跃会话，在该会话的其他白名单路由也适用，释放会话、卸载该行或重启宿主即清除。**显示的是请求偏好**，AMKR 账号策略可能覆盖，实际档位由上游决定。插件不参与账号选择或计费，不改模型、思考强度、提示词或请求头。
+
+在 DSH `0.3.0-rc.4`、pi-ai `1.9.0` 上验证了 `openai-responses`、`openai-completions`、原生 `openai-codex-responses`（含 WebSocket）。仅处理标记为 Agent Loop 的推理请求。请求体适配依赖该版内部接口，遇到不兼容时保留原请求并提示。
+
+**从 DEP 迁移**：请同时更新 `dsh-extra-prompt` 和本主题，避免旧版 DEP 和新版主题重复声明同一行。保留原 `extra-service-tier` 配置标识，已有白名单、默认值和开关无需手工复制。速度功能不依赖 DEP；音频直传仍由 DEP 提供。
 
 ---
 
@@ -337,14 +362,15 @@ dsh-custom-theme/
 │   ├── themes.mjs               # 纯主题规则（ID白名单、防目录逃逸、图片嗅探）
 │   ├── effort-levels.mjs        # 针对 cordis.patch.yml 的精准 AST/文本修补
 │   ├── update.mjs               # npm Registry 客户端与更新缓存
-│   └── client/                  # 浏览器前端模块源码（拆分为 47 个细分功能模块）
+│   ├── service-tier/            # 独立速度行、配置、会话偏好与认证接口
+│   └── client/                  # 浏览器前端模块源码，含 speed/ 设置与模型菜单
 ├── lib/
 │   └── client.js                # 前端打包产物：零外部依赖的单文件模块（动态注入 Web GUI）
 ├── themes/                      # 内置种子主题（One Dark、Monokai Pro、Gov、Claude、Prism 系列）
 └── test/                        # 完备的单元测试与基于真实 Chromium 的 CDP 无头浏览器端到端测试
 ```
 
-- **双端严格隔离**：宿主端只依赖 Node.js 原生 API，负责文件系统与路由；前端由 DSH 核心 `window.__ModuleLoader__` 懒加载，使用内置 React 渲染。
+- **双端严格隔离**：宿主使用 Node.js 内置模块，独立速度行另用 DSH 提供的 `dsh-llm` 和 `schemastery`；前端由 `window.__ModuleLoader__` 懒加载，使用内置 React 渲染。
 - **对 shell 只做加法**：界面定制占用 shell 自己声明的品牌插槽（以更低优先级覆盖官方占用者）并复用它的语言查表，既不复制官方图标，也不改写它的组件。
 - **渲染零损耗**：壁纸采用独立层级隔离与 `requestAnimationFrame` 批量节流，会话流式打字与大量代码块渲染时帧率稳固。
 
@@ -352,7 +378,7 @@ dsh-custom-theme/
 
 ## 🧪 质量与测试
 
-本项目拥有严苛的质量保障体系，包含 235 个自动化测试用例：
+在 DSH 终端运行 `node --test test/service-tier.test.mjs` 可复验本地 HTTP / WebSocket 最终请求体。若要联测 DEP 音频，设置 `DEP_TEST_ROOT` 指向 DEP 工作区再运行。测试使用临时目录和虚构认证，不加载真实 Profile；普通终端没有 `DSH_INSTALL_DIR` 时跳过该集成测试。
 
 ```bash
 # 运行全部单元测试与架构完整性校验
@@ -374,4 +400,3 @@ pnpm run test:effects
 两处实现移植自 [dsh-claude-style](https://github.com/Nwflower/dsh-claude-style)（MIT，© Nwflower）：推理从句的读法（`src/client/working/phrase.cjs`）与样式表按排名挂载的思路（`src/client/shared/sheets.cjs`）。
 
 欢迎提交 [Issue](https://github.com/Sparrived/dsh-custom-theme/issues) 反馈建议或发起 [Pull Request](https://github.com/Sparrived/dsh-custom-theme/pulls) 贡献主题！
-
