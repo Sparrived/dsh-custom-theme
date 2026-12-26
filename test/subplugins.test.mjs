@@ -17,6 +17,7 @@ const SUBPLUGIN_IDS = [
   'custom-theme-backgrounds',
   'custom-theme-appearance',
   'custom-theme-effort',
+  'extra-service-tier',
   'custom-theme-working',
   'custom-theme-branding',
   'custom-theme-heatmap',
@@ -28,6 +29,7 @@ const SUBPLUGIN_DIRS = [
   'backgrounds',
   'appearance',
   'effort',
+  'service-tier',
   'working',
   'branding',
   'heatmap',
@@ -73,7 +75,7 @@ test('package.json exports all sub-plugin paths and metadata', () => {
 test('cordis.patch.yml defines bare root package and all sub-plugin rows', () => {
   assert.ok(PATCH_YML.includes("name: 'dsh-custom-theme'"))
   for (const id of SUBPLUGIN_IDS) {
-    const sub = id.replace('custom-theme-', '')
+    const sub = id === 'extra-service-tier' ? 'service-tier' : id.replace('custom-theme-', '')
     assert.ok(PATCH_YML.includes(`id: ${id}`), `patch includes ${id}`)
     assert.ok(PATCH_YML.includes(`name: 'dsh-custom-theme/${sub}'`), `patch includes subpath ${sub}`)
   }

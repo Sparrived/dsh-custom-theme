@@ -1,0 +1,5 @@
+{
+  "name": "custom-theme-service-tier",
+  "description": "Set a service tier preference for allowlisted OpenAI and Codex conversation routes.",
+  "icon": "./icon.svg"
+}

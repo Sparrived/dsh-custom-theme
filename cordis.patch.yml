@@ -33,6 +33,10 @@
     - id: custom-theme-effort
       name: 'dsh-custom-theme/effort'
 
+    # Preserve the existing profile's speed settings and row switch after moving from DEP.
+    - id: extra-service-tier
+      name: 'dsh-custom-theme/service-tier'
+
     - id: custom-theme-working
       name: 'dsh-custom-theme/working'
 

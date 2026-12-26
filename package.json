@@ -1,7 +1,7 @@
 {
   "name": "dsh-custom-theme",
   "version": "0.11.0",
-  "description": "User-editable CSS themes and background images for the DSH Web GUI and Desktop app, with pickers in Settings",
+  "description": "CSS themes, backgrounds, reasoning controls and per-session inference speed preferences for DSH Web and Desktop",
   "license": "MIT",
   "author": "Sparrived",
   "type": "module",
@@ -29,6 +29,10 @@
     "./effort": "./src/effort/index.mjs",
     "./effort/package.json": "./src/effort/package.json",
     "./effort/locale/*.json": "./src/effort/locale/*.json",
+    "./service-tier": "./src/service-tier/index.mjs",
+    "./service-tier/package.json": "./src/service-tier/package.json",
+    "./service-tier/locale/*.json": "./src/service-tier/locale/*.json",
+    "./service-tier/icon": "./src/service-tier/icon.svg",
     "./working": "./src/working/index.mjs",
     "./working/package.json": "./src/working/package.json",
     "./working/locale/*.json": "./src/working/locale/*.json",
@@ -68,6 +72,10 @@
     "README.md",
     "README.en.md"
   ],
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
   "scripts": {
     "build:client": "node scripts/build-client.mjs",
     "build:themes": "node scripts/build-prism.mjs",

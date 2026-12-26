@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Inference speed",
+    "description": "Click the lightning bolt to cycle Standard, Fast and Ultrafast on selected OpenAI and Codex routes. The slider animation follows the tier. Faster tiers may use more quota."
+  }
+}
