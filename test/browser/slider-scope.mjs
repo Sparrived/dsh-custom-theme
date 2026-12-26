@@ -40,12 +40,15 @@ const { EFFORT_HOST_PART } = require('../../src/client/effort/constants.cjs')
 
 const OUT = resolve('.tmp/slider-scope')
 
-/** The four styles, and the one whose chrome each brand part is. */
-const THEMES = ['deepseek', 'gemini', 'claude', 'codex']
+/** The five styles, and the one whose chrome each brand part is. */
+const THEMES = ['deepseek', 'gemini', 'claude', 'minimax', 'codex']
 const PARTS = [
   { className: 'ces-whale-track', part: 'whale-track', owner: 'deepseek' },
   { className: 'ces-gemini-track', part: 'gemini-track', owner: 'gemini' },
   { className: 'ces-claude-spark', part: 'claude-spark', owner: 'claude' },
+  { className: 'ces-minimax-aura', part: 'minimax-aura', owner: 'minimax' },
+  { className: 'ces-minimax-voice', part: 'minimax-voice', owner: 'minimax' },
+  { className: 'ces-minimax-glyph', part: 'minimax-glyph', owner: 'minimax' },
 ]
 /** Chrome every style shows; nothing is allowed to hide it. */
 const SHARED = { className: 'ces-track', part: 'track' }
@@ -80,7 +83,7 @@ const FIXTURE_CSS = `
   /* The shell's composer would size the slider; the fixture only needs a stable box. Position
      relative gives the absolutely positioned parts the same containing block the real track does. */
   .ces-inline[data-ces-part="root"] { position: relative; width: 260px; }
-  .ces-whale-track, .ces-gemini-track, .ces-claude-spark { width: 120px; height: 10px }
+  .ces-whale-track, .ces-gemini-track, .ces-claude-spark, .ces-minimax-aura, .ces-minimax-voice, .ces-minimax-glyph { width: 120px; height: 10px }
 `
 
 const FIXTURE = `<!doctype html>
@@ -109,7 +112,7 @@ const VERDICT = `(() => {
     const host = box.querySelector('.ces-inline[data-ces-part="${EFFORT_HOST_PART}"]');
     const root = box.querySelector('.ces-inline[data-ces-part="root"]');
     const parts = {};
-    for (const node of box.querySelectorAll('.ces-whale-track, .ces-gemini-track, .ces-claude-spark, .${SHARED.className}')) {
+    for (const node of box.querySelectorAll('.ces-whale-track, .ces-gemini-track, .ces-claude-spark, .ces-minimax-aura, .ces-minimax-voice, .ces-minimax-glyph, .${SHARED.className}')) {
       const style = getComputedStyle(node);
       const rects = node.getClientRects().length;
       parts[node.className] = { display: style.display, rects, visible: style.display !== 'none' && rects > 0 };
@@ -143,6 +146,27 @@ try {
   // The stylesheet has to reach the browser as rules, not as a string this test believes in.
   const rules = await page.evaluate(`document.getElementById('effort-css').sheet.cssRules.length`)
   assert.ok(rules > 20, `the browser parsed almost nothing of the plugin stylesheet (${rules} rules)`)
+
+  const arrowVisible = await page.evaluate(`(() => {
+    const row = document.createElement('button')
+    row.setAttribute('role', 'menuitem')
+    row.style.cssText = 'display:flex;flex-wrap:wrap;width:260px;gap:6px'
+    row.innerHTML = '<span>Effort</span><span style="margin-left:auto">Medium</span><svg width="16" height="16"></svg>'
+    document.body.append(row)
+    const visible = () => row.querySelector('svg').checkVisibility({ visibilityProperty: true })
+    const right = () => row.children[1].getBoundingClientRect().right
+    const nativeRight = right()
+    const before = visible()
+    const host = document.querySelector('.ces-inline[data-ces-part="${EFFORT_HOST_PART}"]').cloneNode(false)
+    row.append(host)
+    const during = visible()
+    const shift = right() - nativeRight
+    host.remove()
+    const after = visible()
+    row.remove()
+    return [before, during, after, shift]
+  })()`)
+  assert.deepEqual(arrowVisible, [true, false, true, 0], 'hide the chevron without shifting the effort value')
 
   const verdict = await page.evaluate(VERDICT)
   await page.screenshot(resolve(OUT, 'slider-scope.png'))
@@ -178,7 +202,7 @@ try {
     }
 
     // The shared chrome proves the case is a laid-out slider rather than a subtree that is hidden
-    // wholesale — that is what makes the "codex shows none of the three" line mean something.
+    // wholesale — that is what makes the "codex shows none of them" line mean something.
     for (const setName of ['host', 'bare']) {
       const shared = verdict[`${theme}/${setName}`].parts[SHARED.className]
       assert.equal(shared.visible, true,

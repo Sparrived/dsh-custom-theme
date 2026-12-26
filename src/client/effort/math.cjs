@@ -26,6 +26,21 @@ const {
   CLAUDE_RAY_UNFURL,
   CLAUDE_SPARK_GROUPS,
   CLAUDE_SPARK_RAYS,
+  COLOR_MINIMAX_MAGENTA,
+  COLOR_MINIMAX_ORANGE,
+  COLOR_MINIMAX_VIOLET,
+  COLOR_MINIMAX_CYAN,
+  COLOR_MINIMAX_CRIMSON,
+  COLOR_MINIMAX_TEXT,
+  MINIMAX_BARS,
+  MINIMAX_BAR_MAX,
+  MINIMAX_BAR_MIN,
+  MINIMAX_PEAK_AT,
+  MINIMAX_SPEAK_PERIOD,
+  MINIMAX_SPEAK_LAG,
+  MINIMAX_SPEAK_DIP,
+  MINIMAX_AURA_PERIOD,
+  MINIMAX_SPARKS,
   ENERGY_END,
   ENERGY_START,
   GOLDEN_RATIO,
@@ -224,6 +239,9 @@ function valueColorFor(pct, level, theme = 'codex') {
   if (theme === 'claude') {
     return rgbOf(mixColor(COLOR_CLAUDE_BASE, COLOR_CLAUDE_TEXT, energyFor(pct)))
   }
+  if (theme === 'minimax') {
+    return rgbOf(mixColor(COLOR_MINIMAX_MAGENTA, COLOR_MINIMAX_TEXT, energyFor(pct)))
+  }
   return rgbOf(mixColor(COLOR_BLUE, COLOR_TEXT_VIOLET, energyFor(pct)))
 }
 
@@ -310,6 +328,88 @@ function claudeSparkPolygon(inner, groups) {
     corners.push(at(degrees, (50 * length) / longest), at(degrees + gap / 2, inner))
   })
   return `polygon(${corners.join(', ')})`
+}
+
+/**
+ * The voiceprint: every bar's height, colours and place in the ripple, derived from the index alone.
+ *
+ * The envelope is the brand's name — `swell` runs from a murmur at the left end to full height
+ * just short of the right one (`MINIMAX_PEAK_AT`) — and `syllables` is what a voice does inside
+ * it: bursts of a few bars with a breath between, rather than an even row of bars.
+ */
+const MINIMAX_WAVE = (function buildMinimaxWave() {
+  const syllables = [
+    .30, .50, .80, .45, .22, .35, .70, 1, .85, .50, .25, .30,
+    .65, .95, 1, .60, .30, .24, .55, .90, .70, .35, .50, .85,
+    1, .90, .55, .28, .40, .75, 1, .80, .45, .30, .60, .40,
+  ]
+  const WHITE = [255, 255, 255]
+  const bars = []
+  for (let index = 0; index < MINIMAX_BARS; index += 1) {
+    const at = index / (MINIMAX_BARS - 1)
+    const swell = 0.16 + 0.84 * Math.min(1, at / MINIMAX_PEAK_AT) ** 1.35
+    const height = MINIMAX_BAR_MIN + (MINIMAX_BAR_MAX - MINIMAX_BAR_MIN) * swell * syllables[index]
+    // The ripple leaves the knob and travels left, so a bar's lag grows with its distance from the
+    // right end. Folded into a negative delay, every bar is already moving when it is first drawn.
+    const lag = ((MINIMAX_BARS - 1 - index) * MINIMAX_SPEAK_LAG) % MINIMAX_SPEAK_PERIOD
+    const color = mixColor(COLOR_MINIMAX_MAGENTA, COLOR_MINIMAX_ORANGE, at)
+    const cool = mixColor(COLOR_MINIMAX_VIOLET, COLOR_MINIMAX_CYAN, at)
+    // The aura keeps the voice's wavelength but runs it on a slower clock, a third of a beat
+    // behind, so the two layers move against each other instead of as one.
+    const auraLag = ((MINIMAX_BARS - 1 - index) * (MINIMAX_AURA_PERIOD * MINIMAX_SPEAK_LAG / MINIMAX_SPEAK_PERIOD) + 0.4) % MINIMAX_AURA_PERIOD
+    bars.push(Object.freeze({
+      height: Math.round(height * 10) / 10,
+      color: rgbOf(color),
+      // A spoken bar is a small tube of light: a pale tip, the mark's colour at its heart, and a
+      // foot that deepens towards the Brand Book's crimson.
+      background: `linear-gradient(180deg, ${rgbOf(mixColor(color, WHITE, .5))}, ${rgbOf(color)} 52%, ${rgbOf(mixColor(color, COLOR_MINIMAX_CRIMSON, .4))})`,
+      // The aura behind it runs the cool pair along the track — violet under the magenta, cyan
+      // under the orange — which is the palette's other half, and only the loud voice shows it.
+      aura: `linear-gradient(180deg, ${rgbOf(mixColor(cool, WHITE, .3))}, ${rgbOf(cool)})`,
+      delay: Math.round((lag - MINIMAX_SPEAK_PERIOD) * 1000) / 1000,
+      auraDelay: Math.round((auraLag - MINIMAX_AURA_PERIOD) * 1000) / 1000,
+    }))
+  }
+  return Object.freeze(bars)
+})()
+
+/**
+ * The pixels that fly off the voice: where each rises along the track, how long it takes, when it
+ * starts and what it is tinted. Twelve of them, spread by a hash so no two neighbours line up.
+ */
+const MINIMAX_SPARK_WAVE = (function buildMinimaxSparks() {
+  const WHITE = [255, 255, 255]
+  const sparks = []
+  for (let index = 0; index < MINIMAX_SPARKS; index += 1) {
+    const at = (index + 0.2 + 0.6 * starHash01(index, 37)) / MINIMAX_SPARKS
+    const duration = 1.5 + 1.1 * starHash01(index, 41)
+    sparks.push(Object.freeze({
+      left: `${(at * 100).toFixed(1)}%`,
+      duration: `${duration.toFixed(2)}s`,
+      delay: `${(-starHash01(index, 43) * duration).toFixed(2)}s`,
+      color: rgbOf(mixColor(mixColor(COLOR_MINIMAX_MAGENTA, COLOR_MINIMAX_ORANGE, at), WHITE, .4)),
+    }))
+  }
+  return Object.freeze(sparks)
+})()
+
+/**
+ * How loud the voice is at a position, 0..1: nothing on an off level, otherwise a murmur that
+ * grows with the knob. It is what the knob's own bars stand at, and what the ripple dips by.
+ */
+function minimaxVoiceFor(pct, level) {
+  if (!level || isOffLevel(level)) return 0
+  return 0.38 + 0.62 * clamp01(pct)
+}
+
+/** How far the aura has bloomed at a loudness, 0..1: a murmur has none, the loudest voice all of it. */
+function minimaxHaloFor(voice) {
+  return clamp01((clamp01(voice) - 0.7) / 0.3)
+}
+
+/** How many of the pixels fly at a loudness: none on an off level, all of them at the top. */
+function minimaxSparkCountFor(voice) {
+  return Math.round(clamp01(voice) * MINIMAX_SPARK_WAVE.length)
 }
 
 /**
@@ -412,4 +512,4 @@ function knobOffsetOf(pct) {
   return `calc(${KNOB_RADIUS}px + ${t} * (100% - ${KNOB_RADIUS * 2}px))`
 }
 
-module.exports = { EMPTY_MODEL_SNAPSHOT, modelOf, effortLevelsOf, effectiveEffortId, indexOfLevel, clamp01, indexFromPct, pctFromIndex, EFFORT_STARS, starHash01, fillColorFor, fillBackgroundFor, isOffLevel, valueColorFor, CLAUDE_SPARK, claudeRayOpenness, claudeBloomFor, claudeBloomStepFor, claudeUltraFor, claudeVerbSetFor, claudeSparkPolygon, energyFor, speedFor, starRateFor, particleCountFor, starBrightnessFor, starDurationFor, starDelayFor, starCountFor, starLayerOpacityFor, knobOffsetOf }
+module.exports = { EMPTY_MODEL_SNAPSHOT, modelOf, effortLevelsOf, effectiveEffortId, indexOfLevel, clamp01, indexFromPct, pctFromIndex, EFFORT_STARS, starHash01, fillColorFor, fillBackgroundFor, isOffLevel, valueColorFor, CLAUDE_SPARK, claudeRayOpenness, claudeBloomFor, claudeBloomStepFor, claudeUltraFor, claudeVerbSetFor, claudeSparkPolygon, MINIMAX_WAVE, MINIMAX_SPARK_WAVE, minimaxVoiceFor, minimaxHaloFor, minimaxSparkCountFor, energyFor, speedFor, starRateFor, particleCountFor, starBrightnessFor, starDurationFor, starDelayFor, starCountFor, starLayerOpacityFor, knobOffsetOf }

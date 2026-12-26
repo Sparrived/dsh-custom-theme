@@ -2,6 +2,7 @@
  * settings/styles.cjs — the settings page's own stylesheet.
  */
 const { EFFORT_CSS } = require('../effort/styles.cjs')
+const { SPEED_CSS } = require('../speed/styles.cjs')
 
 const PAGE_CSS = `
 /* Keep selection in conversation content and editable fields, not application chrome. */
@@ -163,6 +164,10 @@ html body :is(
   box-sizing: border-box;
 }
 .dct-capsule-group.dct-capsule-sm .dct-capsule-btn { padding: 3px 8px; font-size: 11px; }
+/* Five themes with their names are wider than the space beside the row's text, so the strip
+   already sits under it; in a panel narrower than the strip itself its options wrap onto a second
+   line rather than run out of the card. A radius past half the height is still a pill on one line. */
+.dct-effort-themes .dct-capsule-group { flex-wrap: wrap; justify-content: flex-end; border-radius: 18px; }
 .dct-capsule-btn {
   border: none;
   background: transparent;
@@ -515,6 +520,7 @@ html body :is(
 .dct-schematic-dock { grid-area: dock; z-index: 1; position: relative; }
 .dct-schematic-main { grid-area: main; z-index: 1; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 28px; gap: 6px; }
 
+${SPEED_CSS}
 ${EFFORT_CSS}
 `
 

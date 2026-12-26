@@ -172,9 +172,18 @@ function createEffortBridge(options) {
     placeNotice()
   }
 
+  // Block the shell's submenu without disabling the slider nested in its button.
+  function blockSubmenu(event) {
+    if (event.type === 'keydown' && !['Enter', ' ', 'ArrowRight'].includes(event.key)) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   function detach() {
     if (current === null) return
     const { row, container, value, previous } = current
+    row.removeEventListener('click', blockSubmenu)
+    row.removeEventListener('keydown', blockSubmenu)
     dropNotice()
     try {
       // `.remove()` on the container this plugin appended itself: never a node React
@@ -295,6 +304,8 @@ function createEffortBridge(options) {
       container.className = 'ces-inline'
       container.setAttribute('data-ces-part', EFFORT_HOST_PART)
       row.appendChild(container)
+      row.addEventListener('click', blockSubmenu)
+      row.addEventListener('keydown', blockSubmenu)
 
       current = { row, container, value, previous }
       onChange(current)

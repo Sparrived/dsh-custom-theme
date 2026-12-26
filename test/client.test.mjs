@@ -1199,6 +1199,32 @@ test('the Claude terracotta ember, blooming motes and knob spark are included in
   }
 })
 
+test('the MiniMax voiceprint, its ripple and the bars on its knob are included in the page stylesheet', () => {
+  const css = sliderCss()
+  assert.ok(css.includes(".ces-inline[data-theme='minimax'] .ces-track"), 'MiniMax track style is missing')
+  // The voice is the part left of the knob: it is cut where the knob stands, and it is the only
+  // layer that moves.
+  const voice = rulesAt(css, '.ces-minimax-voice').find((body) => body.includes('clip-path'))
+  assert.ok(voice !== undefined && voice.includes('calc(100% - var(--ces-minimax-edge, 0px))'), 'the voice is not cut at the knob')
+  // The ripple is gated on the motion the reader asked for and on a voice that speaks, so it is
+  // written once, at that selector, and nowhere else.
+  assert.match(ruleAt(css, ".ces-inline[data-motion='full'][data-voice='1'] .ces-minimax-voice .ces-minimax-bar"), /animation: ces-minimax-speak/u)
+  assert.ok(css.includes('@keyframes ces-minimax-speak'), 'the ripple has no keyframes')
+  // The bars the knob carries stand at the loudness, so a level change eases them rather than
+  // redrawing them. (The first rule that names the glyph is the one that hides it elsewhere.)
+  const glyph = rulesAt(css, '.ces-minimax-glyph').find((body) => body.includes('transform: scaleY'))
+  assert.ok(glyph !== undefined && /scaleY\(calc\(\.16 \+ \.84 \* var\(--ces-minimax-voice, 0\)\)\)/u.test(glyph),
+    `the knob's bars do not stand at the loudness: ${glyph ?? 'no rule moves them'}`)
+
+  const booted = boot({})
+  try {
+    const tZh = booted.locale.bind('dshCustomTheme')
+    assert.equal(tZh('effortThemeMiniMax'), 'MiniMax 声波')
+  } finally {
+    booted.dispose()
+  }
+})
+
 test("every look's signature part is hidden by the themed root, not by the host around it", () => {
   const css = sliderCss()
   // The bridge mounts the slider into a `.ces-inline` of its own that carries no theme, and the
@@ -1210,6 +1236,10 @@ test("every look's signature part is hidden by the themed root, not by the host 
     ['.ces-whale-track', 'deepseek'],
     ['.ces-gemini-track', 'gemini'],
     ['.ces-claude-spark', 'claude'],
+    ['.ces-minimax-track', 'minimax'],
+    ['.ces-minimax-aura', 'minimax'],
+    ['.ces-minimax-voice', 'minimax'],
+    ['.ces-minimax-glyph', 'minimax'],
   ]
   for (const [part, theme] of parts) {
     const hides = leafRules(css).filter((rule) => rule.selector.split(',').some((one) => one.includes(part))

@@ -179,7 +179,21 @@ function asterisk() {
   return svg({}, ...petals)
 }
 
+/** Five bars of a sound wave: MiniMax effort theme. */
+function wave() {
+  const heights = [5, 11, 7.5, 9.5, 4.5]
+  return svg({ strokeWidth: 2 }, ...heights.map((height, index) => h('line', {
+    key: index,
+    x1: 5 + index * 3.5,
+    y1: 12 - height / 2,
+    x2: 5 + index * 3.5,
+    y2: 12 + height / 2,
+  })))
+}
+
 const ICONS = {
+  bolt: () => svg({}, path('M14.4 2.25 4.5 13.5h6.6l-1.5 8.25 9.9-11.25h-6.6z')),
+  doubleBolt: () => svg({ strokeWidth: 1.2 }, path('M10.5 2 1 13h5l-2 9 9-12H8zM21.5 2 12 13h5l-2 9 9-12h-5z')),
   sun,
   moon,
   monitor,
@@ -195,6 +209,7 @@ const ICONS = {
   whale,
   dotGrid,
   asterisk,
+  wave,
 }
 
 /**

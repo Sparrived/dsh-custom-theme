@@ -52,6 +52,9 @@ const {
   CLAUDE_VERBS,
   CLAUDE_VERB_ROOM,
   CLAUDE_VERB_GAP,
+  COLOR_MINIMAX_MAGENTA,
+  COLOR_MINIMAX_ORANGE,
+  COLOR_MINIMAX_TEXT,
   COMMIT_DEADLINE_MS,
   EFFORT_ENTRY_ID,
   EFFORT_ENTRY_ORDER,
@@ -83,6 +86,8 @@ const {
   CLAUDE_SPARK,
   EFFORT_STARS,
   EMPTY_MODEL_SNAPSHOT,
+  MINIMAX_SPARK_WAVE,
+  MINIMAX_WAVE,
   clamp01,
   claudeBloomFor,
   claudeBloomStepFor,
@@ -99,6 +104,9 @@ const {
   indexOfLevel,
   isOffLevel,
   knobOffsetOf,
+  minimaxHaloFor,
+  minimaxSparkCountFor,
+  minimaxVoiceFor,
   modelOf,
   particleCountFor,
   pctFromIndex,
@@ -139,6 +147,8 @@ const { createFocusRing, ringGeometry } = require('./focus/ring.cjs')
 const { createNearRim } = require('./near/rim.cjs')
 const createPet = require('./pet/index.cjs')
 const createSettingsPage = require('./settings/page.cjs')
+const { namespace: speedNamespace } = require('./speed/shared.cjs')
+const { speedEntry } = require('./speed/menu.cjs')
 const { createTrayHooks, trayPresentation } = require('./tray/hooks.cjs')
 
 module.exports = {
@@ -220,7 +230,18 @@ module.exports = {
       })
     }
 
+    // The settings provider is already a client dependency. Older shells
+    // without configForms must still be able to load the rest of the theme.
+    const speedForm = ctx.get?.('configForms')?.get(speedNamespace)
+    // Cycle in place: this is an independent button, not a drill-in pane.
+    if (speedForm) {
+      const name = 'conversation.input.model.options'
+      ctx.slots.inject(name, () => ctx.slots.register({
+        name, id: 'dsh-custom-theme-speed', order: 0, locale: LOCALE_NS,
+      }, speedEntry(ctx, speedForm)))
+    }
     const { ThemeRow } = createSettingsPage({
+      speedForm,
       UpdateRow,
       trayController,
       applyAppearance: appearance.applyAppearance,
@@ -403,6 +424,8 @@ module.exports = {
    * entry point for other plugins: it is the same module, handed to `test/effort.test.mjs`.
    */
   __internals: {
+    speedEntry,
+    SpeedSettings: require('./speed/settings.cjs').SpeedSettings,
     createFocusRing,
     ringGeometry,
     EMPTY_MODEL_SNAPSHOT,
@@ -432,6 +455,11 @@ module.exports = {
     claudeVerbSetFor,
     claudeSparkPolygon,
     isOffLevel,
+    MINIMAX_WAVE,
+    MINIMAX_SPARK_WAVE,
+    minimaxVoiceFor,
+    minimaxHaloFor,
+    minimaxSparkCountFor,
     energyFor,
     speedFor,
     particleCountFor,
@@ -489,6 +517,9 @@ module.exports = {
     COLOR_CLAUDE_CRAIL,
     COLOR_CLAUDE_EMBER,
     COLOR_CLAUDE_TEXT,
+    COLOR_MINIMAX_MAGENTA,
+    COLOR_MINIMAX_ORANGE,
+    COLOR_MINIMAX_TEXT,
     CLAUDE_BLOOM_FLOOR,
     CLAUDE_RAINBOW,
     CLAUDE_RAY_UNFURL,

@@ -187,10 +187,61 @@ const CLAUDE_VERB_ROOM = Object.freeze({ calm: 55, deep: 78 })
 const CLAUDE_DEEP_FROM = 0.5
 /** The gap the words keep from the knob's edge, in px, so the last letter never runs under it. */
 const CLAUDE_VERB_GAP = 6
-/** The storage key and themes for slider visual styling: Codex starfield vs DeepSeek ocean whale vs Gemini four-color dot matrix vs Claude blooming spark. */
+/*
+ * The MiniMax theme is a voiceprint: the track is the MiniMax mark's sound wave, laid out as bars.
+ *
+ * The mark is a single rounded line that rises and falls in tall loops and runs from magenta to
+ * orange, so the bars run that gradient along the track. Their envelope is the name — a murmur at
+ * the left end, full height at the right — which makes the knob a playhead: the further it is
+ * pushed, the louder the voice it has already spoken. The knob carries five bars of its own, dots
+ * on an off level and a full wave on the top one.
+ *
+ * What the top level adds is the rest of the palette. MiniMax is a multimodal company — speech,
+ * music, video, image, text — and the Brand Book's cool pair is what the voice's halo blooms
+ * into once it is loud: a warm core inside a violet-to-cyan aura, with pixels flying off it.
+ */
+/** The mark's own gradient: magenta #E2167F → orange #FF623A. */
+const COLOR_MINIMAX_MAGENTA = [226, 22, 127]
+const COLOR_MINIMAX_ORANGE = [255, 98, 58]
+/** The Brand Book's cool pair, for the aura the loudest voice blooms: violet #7A27FF → cyan #38CDFF. */
+const COLOR_MINIMAX_VIOLET = [122, 39, 255]
+const COLOR_MINIMAX_CYAN = [56, 205, 255]
+/** The Brand Book's crimson #9A0010, which the foot of every spoken bar deepens towards. */
+const COLOR_MINIMAX_CRIMSON = [154, 0, 16]
+/**
+ * The value text's own orange end.
+ *
+ * The mark's orange is 3.0:1 on white, which is fine for a bar and too little for text, so the
+ * text stops at this deeper orange on the same line: 4.2:1 on white and 4.05:1 on the dark chrome.
+ */
+const COLOR_MINIMAX_TEXT = [226, 64, 40]
+/** How many bars the voiceprint draws. The shell's track is about 225px wide, which spaces 36 bars at 6px. */
+const MINIMAX_BARS = 36
+/** The tallest bar, in px, and the shortest — a dot. The track is 28px tall, so the tallest keeps 5px clear. */
+const MINIMAX_BAR_MAX = 18
+const MINIMAX_BAR_MIN = 2
+/**
+ * Where on the track the swell reaches full height, as a fraction of its length.
+ *
+ * Short of the end: at the top level the knob stands over the last 28px, and the loudest bars have
+ * to be heard before it rather than under it.
+ */
+const MINIMAX_PEAK_AT = 0.86
+/** The ripple's period in seconds, and the lag between neighbouring bars: one crest is about 29 bars long. */
+const MINIMAX_SPEAK_PERIOD = 1.6
+const MINIMAX_SPEAK_LAG = 0.055
+/** How far a bar dips at the bottom of the ripple, at full voice. */
+const MINIMAX_SPEAK_DIP = 0.34
+/** The aura's own ripple: slower than the voice's, so the two move against each other. */
+const MINIMAX_AURA_PERIOD = 2.4
+/** How many pixels fly off the voice. */
+const MINIMAX_SPARKS = 12
+/** The five bars the knob carries, as heights in px at full voice. */
+const MINIMAX_GLYPH = Object.freeze([7, 14, 10, 12, 5])
+/** The storage key and themes for slider visual styling: Codex starfield vs DeepSeek ocean whale vs Gemini four-color dot matrix vs Claude blooming spark vs MiniMax voiceprint. */
 const EFFORT_THEME_KEY = 'dsh-custom-theme.effort-theme'
 const EFFORT_THEME_DEFAULT = 'codex'
-const EFFORT_THEMES = Object.freeze(['codex', 'deepseek', 'gemini', 'claude'])
+const EFFORT_THEMES = Object.freeze(['codex', 'deepseek', 'gemini', 'claude', 'minimax'])
 
 /** Normalize an arbitrary theme string to a supported theme. */
 function normalizeEffortTheme(theme) {
@@ -281,6 +332,22 @@ module.exports = {
   CLAUDE_VERB_ROOM,
   CLAUDE_DEEP_FROM,
   CLAUDE_VERB_GAP,
+  COLOR_MINIMAX_MAGENTA,
+  COLOR_MINIMAX_ORANGE,
+  COLOR_MINIMAX_VIOLET,
+  COLOR_MINIMAX_CYAN,
+  COLOR_MINIMAX_CRIMSON,
+  COLOR_MINIMAX_TEXT,
+  MINIMAX_BARS,
+  MINIMAX_BAR_MAX,
+  MINIMAX_BAR_MIN,
+  MINIMAX_PEAK_AT,
+  MINIMAX_SPEAK_PERIOD,
+  MINIMAX_SPEAK_LAG,
+  MINIMAX_SPEAK_DIP,
+  MINIMAX_AURA_PERIOD,
+  MINIMAX_SPARKS,
+  MINIMAX_GLYPH,
   EFFORT_THEME_KEY,
   EFFORT_THEME_DEFAULT,
   EFFORT_THEMES,

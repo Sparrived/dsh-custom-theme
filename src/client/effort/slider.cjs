@@ -2,13 +2,27 @@
  * effort/slider.cjs — the control itself: the track, its layers, the drag and the keyboard path.
  */
 const { createEffortBridge } = require('./bridge.cjs')
-const { CLAUDE_VERBS, CLAUDE_VERB_GAP, COMMIT_DEADLINE_MS, AMBIENCE_FRAME_EVERY, EFFORT_THEME_KEY, EFFORT_THEMES, KNOB_RADIUS, MAX_SPEED_FACTOR, QUOTA_NOTICE_MS, REDUCED_MOTION_SLOWDOWN, readSavedEffortTheme } = require('./constants.cjs')
+const { CLAUDE_VERBS, CLAUDE_VERB_GAP, COMMIT_DEADLINE_MS, AMBIENCE_FRAME_EVERY, EFFORT_THEME_KEY, EFFORT_THEMES, KNOB_RADIUS, MAX_SPEED_FACTOR, MINIMAX_GLYPH, MINIMAX_SPEAK_DIP, QUOTA_NOTICE_MS, REDUCED_MOTION_SLOWDOWN, readSavedEffortTheme } = require('./constants.cjs')
 const { createEffortDirectoryAccess } = require('./directory-access.cjs')
-const { CLAUDE_SPARK, EFFORT_STARS, EMPTY_MODEL_SNAPSHOT, clamp01, claudeBloomFor, claudeBloomStepFor, claudeUltraFor, claudeVerbSetFor, effectiveEffortId, effortLevelsOf, energyFor, fillBackgroundFor, indexFromPct, indexOfLevel, isOffLevel, knobOffsetOf, pctFromIndex, starBrightnessFor, starCountFor, starDelayFor, starDurationFor, starLayerOpacityFor, starRateFor, valueColorFor } = require('./math.cjs')
+const { CLAUDE_SPARK, EFFORT_STARS, EMPTY_MODEL_SNAPSHOT, MINIMAX_SPARK_WAVE, MINIMAX_WAVE, clamp01, claudeBloomFor, claudeBloomStepFor, claudeUltraFor, claudeVerbSetFor, effectiveEffortId, effortLevelsOf, energyFor, fillBackgroundFor, indexFromPct, indexOfLevel, isOffLevel, knobOffsetOf, minimaxHaloFor, minimaxSparkCountFor, minimaxVoiceFor, pctFromIndex, starBrightnessFor, starCountFor, starDelayFor, starDurationFor, starLayerOpacityFor, starRateFor, valueColorFor } = require('./math.cjs')
 const { effortErrorText } = require('./messages.cjs')
 const { h } = require('../shared/element.cjs')
+const { useSliderSpeed } = require('../speed/shared.cjs')
 const React = require('react')
 const ReactDOM = require('react-dom')
+
+// Playback only. Keep progress, the phase offsets between voice bars, and
+// paused animations intact. Never speed up gestures, text or one-shot flares.
+function setRate(animation, rate) {
+  if (Math.abs(animation.playbackRate - rate) < 1e-9 && !animation.pending) return
+  if (typeof animation.updatePlaybackRate === 'function') animation.updatePlaybackRate(rate)
+  else animation.playbackRate = rate
+}
+
+const ambientLoops = new Set([
+  'ces-sweep', 'ces-ocean-sweep', 'ces-whale-swim', 'ces-claude-turn', 'ces-claude-breathe',
+  'ces-gemini-wave', 'ces-gemini-glint', 'ces-minimax-speak', 'ces-minimax-spark', 'ces-minimax-glyph-speak',
+])
 
 /**
  * Play every running star animation at a rate, keeping each star where it is.
@@ -24,11 +38,7 @@ function setStarRate(stars, rate) {
   if (!list) return
   for (const star of list) {
     if (typeof star.getAnimations !== 'function') continue
-    for (const animation of star.getAnimations()) {
-      if (Math.abs(animation.playbackRate - rate) < 1e-9) continue
-      if (typeof animation.updatePlaybackRate === 'function') animation.updatePlaybackRate(rate)
-      else animation.playbackRate = rate
-    }
+    for (const animation of star.getAnimations()) setRate(animation, rate)
   }
 }
 
@@ -71,15 +81,10 @@ function EffortSlider(props) {
     }
   }, [])
 
-  /** Reduced motion changes how strong the effect is, never whether it works. */
-  let reducedMotion = false
-  try {
-    reducedMotion = typeof window !== 'undefined'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches === true
-  } catch {
-    reducedMotion = false
-  }
+  const speed = useSliderSpeed(sessionId)
+  const useMediaQuery = props.useMediaQuery ?? (query => typeof window !== 'undefined' && window.matchMedia?.(query)?.matches)
+  const reducedMotion = !!useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)')
+  const tempo = reducedMotion ? 1 : speed === 'ultrafast' ? 2 : speed === 'fast' ? 1.5 : 1
 
   const access = React.useMemo(
     () => (sessionId === null || !ctx
@@ -234,6 +239,13 @@ function EffortSlider(props) {
   const geminiStrength = geminiOn ? Math.sqrt(energyFor(shownPct)) : 0
   const knobOffset = knobOffsetOf(shownPct)
 
+  // The MiniMax theme reads the position as a loudness: how far the voice has been spoken, and how
+  // hard the ripple and the knob's own bars move. The bars themselves are drawn from the index, so
+  // a drag re-renders none of them — the position only moves the clip between the two layers.
+  const minimax = activeTheme === 'minimax'
+  const voice = minimax ? minimaxVoiceFor(shownPct, shownLevel) : 0
+  const sparkCount = minimax ? minimaxSparkCountFor(voice) : 0
+
   // The Claude theme reads the position three more ways: how far its spark has bloomed, whether
   // the level is `ultrathink`, and which words the clay is saying. The last two are whole states
   // and follow the pointer on every frame, like the knob does — they are the knob, in this theme.
@@ -257,6 +269,7 @@ function EffortSlider(props) {
     if (activeTheme === 'deepseek') glowColor = '56,189,248'
     else if (activeTheme === 'gemini') glowColor = '66,133,244'
     else if (activeTheme === 'claude') glowColor = '217,119,87'
+    else if (activeTheme === 'minimax') glowColor = '226,22,127'
     const next = energyOn ? `inset 0 0 0 1px rgba(${glowColor},${(0.16 + 0.34 * energy).toFixed(2)})` : ''
     if (ringRef.current.host === host && ringRef.current.value === next) return
     ringRef.current = { host, value: next }
@@ -635,7 +648,7 @@ function EffortSlider(props) {
   }
 
   let trackTitle = shownLevel === null ? t('effortLabel') : t('effortTitle', { name: shownLevel.name })
-  if (reducedMotion && !gemini) trackTitle += t('effortReducedMotion')
+  if (reducedMotion && !gemini && !minimax) trackTitle += t('effortReducedMotion')
 
   const tickNodes = []
   for (let index = 0; index < levelCount; index += 1) {
@@ -670,9 +683,9 @@ function EffortSlider(props) {
   // position decides by value.
   const starCount = starCountFor(ambiencePct)
   const starLayerOpacity = starLayerOpacityFor(ambiencePct)
-  const starRate = starRateFor(ambiencePct)
+  const starRate = starRateFor(ambiencePct) * tempo
   const particleNodes = React.useMemo(() => {
-    if (gemini) return null
+    if (gemini || minimax) return null
     const nodes = []
     for (let index = 0; index < EFFORT_STARS.length; index += 1) {
       const brightness = starBrightnessFor(index)
@@ -704,7 +717,7 @@ function EffortSlider(props) {
       ))
     }
     return nodes
-  }, [gemini, starCount, reducedMotion])
+  }, [gemini, minimax, starCount, reducedMotion])
 
   // The rate reaches the stars once they are in the document, and again whenever a star that was
   // hidden is shown (its animation starts fresh, at full speed) or the theme, the lit state or
@@ -712,7 +725,16 @@ function EffortSlider(props) {
   // that changed them and the frame is drawn at the right speed rather than a task later.
   React.useLayoutEffect(() => {
     setStarRate(starsRef.current, starRate)
-  }, [starRate, starCount, host, levelCount, activeTheme, energyOn, ultra])
+  }, [starRate, starCount, host, levelCount, activeTheme, energyOn, ultra, reducedMotion])
+
+  // Revisit only when the theme creates new loops or the preference changes,
+  // not on each drag frame. The starfield has its own position-dependent rate.
+  React.useLayoutEffect(() => {
+    const loops = trackRef.current?.getAnimations?.({ subtree: true }) ?? []
+    for (const animation of loops) {
+      if (ambientLoops.has(animation.animationName)) setRate(animation, tempo)
+    }
+  }, [host, levelCount, activeTheme, tempo, reducedMotion, geminiOn, locked, voice > 0, sparkCount])
 
   const whaleNode = React.useMemo(() => {
     if (activeTheme !== 'deepseek') return null
@@ -821,6 +843,70 @@ function EffortSlider(props) {
     )
   }, [verbSet, knobOffset])
 
+  // The voiceprint's three layers: the same bars, one ahead of the knob and quiet, one behind it
+  // as the aura the loud voice blooms, one as the voice itself. All are built once; the root's
+  // `--ces-minimax-edge` is what moves the clip between them, and each bar's delay is inline for
+  // the reason the stars' are — a negative delay written through a custom property is not honoured
+  // in the real host. Only the pixels come and go with the loudness.
+  const minimaxWaveNode = React.useMemo(() => {
+    if (!minimax) return null
+    const bars = (part, styleOf) => MINIMAX_WAVE.map((bar, index) => h('span', {
+      key: `${part}-${index}`,
+      className: 'ces-minimax-bar',
+      'data-ces-part': part,
+      style: styleOf(bar),
+    }))
+    return h(
+      React.Fragment,
+      null,
+      h('div', { className: 'ces-minimax-track', 'data-ces-part': 'minimax-track', 'aria-hidden': 'true' },
+        bars('minimax-bar', (bar) => ({ height: `${bar.height}px` }))),
+      h('div', { className: 'ces-minimax-aura', 'data-ces-part': 'minimax-aura', 'aria-hidden': 'true' },
+        bars('minimax-aura-bar', (bar) => ({ height: `${Math.round((bar.height * 1.45 + 1) * 10) / 10}px`, background: bar.aura, animationDelay: `${bar.auraDelay}s` }))),
+      h('div', { className: 'ces-minimax-voice', 'data-ces-part': 'minimax-voice', 'aria-hidden': 'true' },
+        MINIMAX_SPARK_WAVE.map((spark, index) => h('span', {
+          key: `spark-${index}`,
+          className: 'ces-minimax-spark',
+          'data-ces-part': 'minimax-spark',
+          style: {
+            left: spark.left,
+            background: spark.color,
+            animationDuration: spark.duration,
+            animationDelay: spark.delay,
+            display: index < sparkCount ? undefined : 'none',
+          },
+        })),
+        bars('minimax-voice-bar', (bar) => ({ height: `${bar.height}px`, background: bar.background, animationDelay: `${bar.delay}s` }))),
+    )
+  }, [minimax, sparkCount])
+
+  // The five bars the knob carries. Their heights and colours are the stylesheet's, so the knob
+  // only ever hands it the loudness.
+  const minimaxGlyphNode = React.useMemo(() => {
+    if (!minimax) return null
+    return h(
+      'div',
+      { className: 'ces-minimax-glyph', 'data-ces-part': 'minimax-glyph', 'aria-hidden': 'true' },
+      MINIMAX_GLYPH.map((_, index) => h('span', {
+        key: `glyph-${index}`,
+        className: 'ces-minimax-glyph__bar',
+        'data-ces-part': 'minimax-glyph-bar',
+      })),
+    )
+  }, [minimax])
+
+  let rootStyle = { '--ces-energy': String(energy) }
+  if (claude) rootStyle = { '--ces-energy': String(energy), '--ces-bloom': claudeBloomFor(ambiencePct, shownLevel).toFixed(3) }
+  if (minimax) {
+    rootStyle = {
+      '--ces-energy': String(energy),
+      '--ces-minimax-edge': knobOffset,
+      '--ces-minimax-voice': voice.toFixed(3),
+      '--ces-minimax-dip': (1 - MINIMAX_SPEAK_DIP * voice).toFixed(3),
+      '--ces-minimax-halo': minimaxHaloFor(voice).toFixed(3),
+    }
+  }
+
   let ui = null
   if (host?.container && levelCount > 0) {
     ui = ReactDOM.createPortal(
@@ -830,15 +916,15 @@ function EffortSlider(props) {
           className: 'ces-inline',
           'data-ces-part': 'root',
           'data-theme': activeTheme,
+          'data-speed': speed,
           'data-energy': energyOn ? '1' : '0',
           'data-motion': reducedMotion ? 'reduced' : 'full',
           'data-busy': busy ? '1' : '0',
           'data-off': claude ? (isOffLevel(shownLevel) ? '1' : '0') : undefined,
           'data-ultra': claude ? (ultra ? '1' : '0') : undefined,
-          'data-dragging': claude ? (draft !== null ? '1' : '0') : undefined,
-          style: claude
-            ? { '--ces-energy': String(energy), '--ces-bloom': claudeBloomFor(ambiencePct, shownLevel).toFixed(3) }
-            : { '--ces-energy': String(energy) },
+          'data-voice': minimax ? (voice > 0 ? '1' : '0') : undefined,
+          'data-dragging': claude || minimax ? (draft !== null ? '1' : '0') : undefined,
+          style: rootStyle,
         },
         h(
           'div',
@@ -876,21 +962,21 @@ function EffortSlider(props) {
               '--ces-gemini-reach': `${(22 + 88 * geminiStrength).toFixed(1)}%`,
               '--ces-gemini-strength': geminiOn ? (.74 + .26 * geminiStrength).toFixed(3) : '0',
             },
-          }, h('div', { className: 'ces-gemini-pixels' })) : h('div', {
+          }, h('div', { className: 'ces-gemini-pixels' })) : minimax ? minimaxWaveNode : h('div', {
             className: 'ces-fill',
             'data-ces-part': 'fill',
             // The fill ends at the knob's centre, and runs from blue to the position's colour.
             style: { width: knobOffset, background: fillBackgroundFor(shownPct, activeTheme) },
           }),
           // The nebula and its sweep: the opacity *is* the energy, which is the fade-in.
-          !gemini && h(
+          !gemini && !minimax && h(
             'div',
             { className: 'ces-energy', 'data-ces-part': 'energy', style: { width: knobOffset } },
             h('div', { className: 'ces-energy__sweep', 'data-ces-part': 'sweep' }),
           ),
           whaleNode,
           // The stars, on a layer of their own so the nebula's half-opacity cannot dim them.
-          !gemini && h(
+          !gemini && !minimax && h(
             'div',
             {
               ref: starsRef,
@@ -903,7 +989,7 @@ function EffortSlider(props) {
           ),
           claudeVerbsNode,
           tickNodes,
-          h('div', { className: 'ces-knob', 'data-ces-part': 'knob', style: { left: knobOffset } }, claudeSparkNode),
+          h('div', { className: 'ces-knob', 'data-ces-part': 'knob', style: { left: knobOffset } }, claudeSparkNode, minimaxGlyphNode),
         ),
         errorText !== null
           ? h('div', { className: 'ces-error', 'data-ces-part': 'error', role: 'status' }, errorText)

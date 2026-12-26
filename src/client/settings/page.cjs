@@ -3,6 +3,7 @@
  */
 const { h } = require('../shared/element.cjs')
 const { icon: svgIcon } = require('../shared/icons.cjs')
+const { SpeedSettings } = require('../speed/settings.cjs')
 const React = require('react')
 
 module.exports = function (deps) {
@@ -541,7 +542,7 @@ function ThemeRow(props) {
           h('div', { className: 'dct-text' },
             h('div', { className: 'dct-title' }, t('effortThemeTitle')),
             h('div', { className: 'dct-hint' }, t('effortThemeHint'))),
-          h('div', { className: 'dct-control' },
+          h('div', { className: 'dct-control dct-effort-themes' },
             h(Capsule, {
               value: effortTheme,
               options: [
@@ -549,6 +550,7 @@ function ThemeRow(props) {
                 { value: 'deepseek', label: t('effortThemeDeepSeek'), icon: svgIcon('whale') },
                 { value: 'gemini', label: t('effortThemeGemini'), icon: svgIcon('dotGrid') },
                 { value: 'claude', label: t('effortThemeClaude'), icon: svgIcon('asterisk') },
+                { value: 'minimax', label: t('effortThemeMiniMax'), icon: svgIcon('wave') },
               ],
               ariaLabel: t('effortThemeTitle'),
               onChange: (val) => updateEffortTheme(val),
@@ -805,11 +807,15 @@ function ThemeRow(props) {
   /* ─── Card 9: Plugin Update ─── */
   const updateCard = h(UpdateRow, { t })
 
+  const speedCard = h(deps.speedForm ? Card : UnavailableCard, {
+    id: 'speed', icon: svgIcon('bolt'), title: t('speedTitle'), desc: t('speedRisk'),
+  }, deps.speedForm && h(SpeedSettings, { form: deps.speedForm, t }))
+
   const TABS = [
     { id: 'theme', label: t('tabTheme'), render: () => [themeCard, backgroundsCard].filter(Boolean) },
     { id: 'appearance', label: t('tabAppearance'), render: () => [typographyCard].filter(Boolean) },
     { id: 'heatmap', label: t('tabHeatmap'), render: () => [heatmapCard].filter(Boolean) },
-    { id: 'reasoning', label: t('tabReasoning'), render: () => [effortCard, petCard].filter(Boolean) },
+    { id: 'reasoning', label: t('tabReasoning'), render: () => [effortCard, speedCard, petCard].filter(Boolean) },
     { id: 'effects', label: t('tabEffects'), render: () => [workingCard, brandingCard].filter(Boolean) },
     { id: 'tray', label: t('tabTray'), render: () => [trayCard, updateCard].filter(Boolean) },
   ]

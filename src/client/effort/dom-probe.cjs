@@ -3,6 +3,9 @@
  */
 const { EFFORT_ROW_LABELS } = require('./constants.cjs')
 
+/** The slot the shell renders plugin-owned root-menu options in, after its own Model / Effort rows. */
+const MODEL_OPTIONS_SLOT = 'conversation.input.model.options'
+
 /* ── The menu row's DOM, read and dressed ─────────────────────────────────── */
 
 /** The first non-empty text a row carries. */
@@ -77,9 +80,12 @@ function findSeatEffort(doc, composer, expectedLabels) {
  * The open model menu's reasoning-effort row, in this session's own composer.
  *
  * The seat is the shell's own trigger (`aria-haspopup="menu"` and `aria-expanded="true"`),
- * the menu is what its `aria-controls` names, and the row is one of the menu's two
- * `menuitem` buttons. The sub-panes use `menuitemradio`, so two `menuitem`s *is* the root
- * panel — and its second row is the effort row whether or not the caption is recognised.
+ * the menu is what its `aria-controls` names, and the row is one of the two `menuitem`
+ * buttons the shell itself draws. Rows a plugin adds through
+ * `conversation.input.model.options` are `menuitem`s too and follow that pair inside the
+ * slot's own element, so they are left out of the count; the sub-panes use
+ * `menuitemradio`, so two shell rows *is* the root panel — and its second row is the
+ * effort row whether or not the caption is recognised.
  */
 function findEffortRow(doc, composer) {
   if (!doc || !composer || typeof doc.querySelectorAll !== 'function') return null
@@ -94,12 +100,13 @@ function findEffortRow(doc, composer) {
   const menuId = typeof seat.getAttribute === 'function' ? seat.getAttribute('aria-controls') : null
   const menu = menuId && typeof doc.getElementById === 'function' ? doc.getElementById(menuId) : null
   if (!menu) return null
-  const items = menu.querySelectorAll('button[role="menuitem"]')
-  if (items.length !== 2) return null
-  for (const item of items) {
+  const own = [...menu.querySelectorAll('button[role="menuitem"]')]
+    .filter((item) => typeof item.closest !== 'function' || item.closest(`[data-slot="${MODEL_OPTIONS_SLOT}"]`) === null)
+  if (own.length !== 2) return null
+  for (const item of own) {
     if (EFFORT_ROW_LABELS.includes(firstSpanText(item))) return item
   }
-  return items[1]
+  return own[1]
 }
 
 module.exports = { firstSpanText, findEffortValueElement, findSeatEffort, findEffortRow }

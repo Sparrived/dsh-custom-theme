@@ -1,7 +1,7 @@
 /**
  * effort/styles.cjs — the slider's stylesheet.
  */
-const { CLAUDE_RAINBOW, CLAUDE_RAY_UNFURL, CLAUDE_VERB_ROOM, KNOB_RADIUS, KNOB_SIZE, TRACK_HEIGHT } = require('./constants.cjs')
+const { CLAUDE_RAINBOW, CLAUDE_RAY_UNFURL, CLAUDE_VERB_ROOM, KNOB_RADIUS, KNOB_SIZE, MINIMAX_AURA_PERIOD, MINIMAX_GLYPH, MINIMAX_SPEAK_PERIOD, TRACK_HEIGHT } = require('./constants.cjs')
 const { claudeSparkPolygon, starHash01 } = require('./math.cjs')
 
 // Build the grid and two sparse glint masks on the same pixel coordinates.
@@ -56,6 +56,9 @@ const CLAUDE_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
  */
 
     const EFFORT_CSS = `
+button[role="menuitem"]:has(> .ces-inline[data-ces-part="host"]) { cursor: default; }
+/* Keep the shell's chevron column so the value aligns with the model name. */
+button[role="menuitem"]:has(> .ces-inline[data-ces-part="host"]) > svg { visibility: hidden; }
 .ces-inline { --ces-accent: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-450, #4d93f8)); box-sizing: border-box; flex-basis: 100%; width: 100%; min-width: 0; }
 .ces-track { position: relative; box-sizing: border-box; height: ${TRACK_HEIGHT}px; margin-top: 2px; border-radius: 999px; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, .08)); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ces-track:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent)); outline-offset: 2px; }
@@ -269,6 +272,76 @@ body[data-ds-dark-theme] .ces-inline[data-theme='claude'] { --ces-claude-paper: 
 ${CLAUDE_RAINBOW.map((color, k) => `.ces-inline[data-ultra='1'] .ces-claude-ray:nth-of-type(${CLAUDE_RAINBOW.length}n+${k + 1}) { stroke: ${color}; }`).join('\n')}
 @keyframes ces-claude-turn { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 @keyframes ces-claude-breathe { 0%, 100% { transform: scale(.93); } 50% { transform: scale(1.05); } }
+/* ── MiniMax: the voiceprint ─────────────────────────────────────────────────────────────
+   The track is the MiniMax mark's sound wave, laid out as bars: a murmur at the left end, full
+   height at the right, in the mark's own magenta → orange. The knob is the playhead. Two layers
+   draw the same bars — the voice, clipped at the knob and rippling, and the rest of the wave
+   ahead of it, left quiet — so the track always shows how loud it gets and how much has been
+   spoken. The knob carries five bars of its own, dots on an off level and a full wave on top. */
+.ces-inline[data-theme='minimax'] .ces-track {
+  background: linear-gradient(90deg, rgba(226, 22, 127, .10), rgba(255, 98, 58, .13)), var(--dsw-alias-border-l1, rgba(15, 17, 21, .08));
+  box-shadow: inset 0 1px 2px rgba(15, 17, 21, .14), inset 0 0 0 1px var(--dsw-alias-border-l1, rgba(15, 17, 21, .08));
+}
+body[data-ds-dark-theme] .ces-inline[data-theme='minimax'] .ces-track { background: linear-gradient(90deg, rgba(226, 22, 127, .17), rgba(255, 98, 58, .19)), var(--dsw-alias-border-l1, rgba(15, 17, 21, .08)); }
+.ces-inline[data-theme='minimax'][data-energy='1'] .ces-track { box-shadow: inset 0 1px 2px rgba(15, 17, 21, .14), inset 0 0 0 1px var(--dsw-alias-border-l1, rgba(15, 17, 21, .08)), 0 0 calc(var(--ces-energy, 0) * 10px) rgba(226, 22, 127, .32); }
+/* Three layers ride the same bar table: the rest of the wave ahead of the knob, the aura behind
+   the spoken bars, and the voice itself. The two behind the knob are cut where it stands, which
+   is 28px across and hides the cut wherever it is. */
+.ces-minimax-track, .ces-minimax-aura, .ces-minimax-voice { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.ces-minimax-track, .ces-minimax-voice { padding: 0 10px; }
+/* The aura is the voice's halo: the same bars, wider and taller, blurred until they are light
+   rather than a second wave. It also comes in along the track, so a murmur stays a murmur even
+   when the loudest voice has its full halo. */
+.ces-minimax-aura { padding: 0 9px; overflow: hidden; filter: blur(2.2px); opacity: calc(var(--ces-minimax-halo, 0) * .5); transition: opacity .25s ease; -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .3) 34%, #000 78%); mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .3) 34%, #000 78%); }
+body[data-ds-dark-theme] .ces-minimax-aura { opacity: calc(var(--ces-minimax-halo, 0) * .8); }
+.ces-minimax-track { clip-path: inset(0 0 0 var(--ces-minimax-edge, 0px) round 0 ${TRACK_HEIGHT / 2}px ${TRACK_HEIGHT / 2}px 0); }
+.ces-minimax-aura, .ces-minimax-voice { clip-path: inset(0 calc(100% - var(--ces-minimax-edge, 0px)) 0 0 round ${TRACK_HEIGHT / 2}px 0 0 ${TRACK_HEIGHT / 2}px); }
+.ces-minimax-bar { flex: 0 1 3px; min-width: 0; border-radius: 99px; }
+.ces-minimax-aura .ces-minimax-bar { flex-basis: 5px; }
+.ces-minimax-track .ces-minimax-bar { background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 18%, transparent); }
+/* A theme's own part is hidden under another theme by the root's [data-theme], like the others. */
+.ces-inline[data-theme]:not([data-theme='minimax']) .ces-minimax-track,
+.ces-inline[data-theme]:not([data-theme='minimax']) .ces-minimax-aura,
+.ces-inline[data-theme]:not([data-theme='minimax']) .ces-minimax-voice,
+.ces-inline[data-theme]:not([data-theme='minimax']) .ces-minimax-glyph { display: none; }
+.ces-inline[data-theme='minimax'] .ces-tick { top: auto; bottom: 2px; width: 4px; height: 1px; margin: 0 0 0 -2px; border-radius: 0; background: currentColor; opacity: .45; }
+/* The playhead carries a light: the bed warms as the knob approaches, and the voice glows. */
+.ces-minimax-voice { background: radial-gradient(76px 26px at var(--ces-minimax-edge, 0px) 50%, rgba(255, 104, 88, .2), transparent 100%); filter: drop-shadow(0 0 2px rgba(255, 60, 110, .5)); }
+/* The pixels that fly off the voice: each rises from the midline and fades, on its own clock. */
+.ces-minimax-spark { position: absolute; top: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; border-radius: .5px; pointer-events: none; }
+/* The ripple: every bar breathes about the track's midline, each a little behind the one to its
+   right, so one crest runs from the knob back along the voice. Its depth is the loudness, which
+   the root carries; each bar's delay is written on the bar itself. The aura keeps the wavelength
+   on a slower clock, so it never quite moves with the voice it surrounds. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .ces-inline[data-motion='full'][data-voice='1'] .ces-minimax-voice .ces-minimax-bar { animation: ces-minimax-speak ${MINIMAX_SPEAK_PERIOD}s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .ces-inline[data-motion='full'][data-voice='1'] .ces-minimax-aura .ces-minimax-bar { animation: ces-minimax-speak ${MINIMAX_AURA_PERIOD}s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .ces-inline[data-motion='full'][data-voice='1'] .ces-minimax-spark { animation: ces-minimax-spark 2s linear infinite; }
+  .ces-inline[data-motion='full'][data-voice='1'] .ces-minimax-glyph__bar { animation: ces-minimax-glyph-speak .9s ease-in-out infinite; }
+  .ces-minimax-glyph__bar:nth-child(2) { animation-delay: -.13s; }
+  .ces-minimax-glyph__bar:nth-child(3) { animation-delay: -.26s; }
+  .ces-minimax-glyph__bar:nth-child(4) { animation-delay: -.39s; }
+  .ces-minimax-glyph__bar:nth-child(5) { animation-delay: -.52s; }
+}
+@keyframes ces-minimax-speak { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(var(--ces-minimax-dip, 1)); } }
+@keyframes ces-minimax-glyph-speak { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
+@keyframes ces-minimax-spark { 0% { transform: translate3d(0, 4px, 0); opacity: 0; } 22% { opacity: 1; } 70% { opacity: .85; } 100% { transform: translate3d(0, -11px, 0); opacity: 0; } }
+/* The knob is a white ball ringed in the mark's gradient — the ring takes its colour from the
+   loudness, so an off level is a plain ball — carrying the five bars, and lifted a little while
+   it is held. The bars stand at the loudness: dots when nothing is thought, a full wave on top. */
+.ces-inline[data-theme='minimax'] .ces-knob { box-sizing: border-box; border: 1.5px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, rgba(226, 22, 127, var(--ces-minimax-voice, 0)), rgba(255, 98, 58, var(--ces-minimax-voice, 0))) border-box; box-shadow: 0 1px 5px rgba(15, 17, 21, .32), 0 0 0 .5px rgba(15, 17, 21, .06), 0 0 calc(var(--ces-minimax-voice, 0) * 6px) rgba(255, 98, 58, .3); transition: transform .18s ease; }
+.ces-inline[data-theme='minimax'][data-dragging='1'] .ces-knob { transform: scale(1.08); }
+.ces-minimax-glyph { position: absolute; top: 50%; left: 50%; width: 16px; height: 14px; margin: -7px 0 0 -8px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; transform: scaleY(calc(.16 + .84 * var(--ces-minimax-voice, 0))); transition: transform .3s cubic-bezier(.23, 1, .32, 1); }
+.ces-minimax-glyph__bar { width: 2px; border-radius: 1px; }
+${MINIMAX_GLYPH.map((height, k) => `.ces-minimax-glyph__bar:nth-child(${k + 1}) { height: ${height}px; background: ${k === 0 ? '#e2167f' : k === MINIMAX_GLYPH.length - 1 ? '#ff623a' : `color-mix(in srgb, #e2167f ${100 - (100 * k) / (MINIMAX_GLYPH.length - 1)}%, #ff623a)`}; }`).join('\n')}
+@media (forced-colors: active) {
+  .ces-inline[data-theme='minimax'] .ces-knob { background: ButtonFace; outline: 1px solid ButtonText; }
+  .ces-inline[data-theme='minimax'] .ces-minimax-glyph__bar { background: ButtonText; }
+  .ces-minimax-track .ces-minimax-bar { background: GrayText; }
+  .ces-minimax-voice .ces-minimax-bar { background: Highlight; }
+  .ces-inline[data-theme='minimax'] .ces-minimax-aura { opacity: 0; }
+  .ces-minimax-spark { display: none; }
+}
 /* A reader who asked for less motion keeps the energy and loses the travel: the sweep is
    dropped and the stars are slowed in the component, not frozen here. */
 @media (prefers-reduced-motion: reduce) { .ces-energy { transition: none; animation: none; } .ces-energy__sweep { display: none; } .ces-notice__inner { transition-duration: 1ms; } .ces-whale { animation: none; } .ces-knob::before, .ces-knob::after { animation: none; } .ces-claude-spark, .ces-claude-spark__whirl, .ces-claude-spark__breath, .ces-claude-verb { animation: none; } .ces-claude-verb:first-child { opacity: 1; } }

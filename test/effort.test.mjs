@@ -206,6 +206,15 @@ class FakeNode {
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] ?? null
   }
+
+  closest(selector) {
+    let current = this
+    while (current) {
+      if (matches(current, selector)) return current
+      current = current.parentNode
+    }
+    return null
+  }
 }
 
 /** A document double: the head and body, and `getElementById` over the whole tree. */
@@ -237,7 +246,8 @@ function createDocument() {
  *
  * @param doc - The document double.
  * @param options - `effort` (the level caption), `open`, `controls` (the seat's
- *   `aria-controls`), `rows` (how many `menuitem` rows the menu carries).
+ *   `aria-controls`), `rows` (how many `menuitem` rows the shell itself draws), `pluginRows`
+ *   (how many `menuitem` rows a plugin adds through `conversation.input.model.options`).
  * @returns Handles onto every node the assertions read.
  */
 function createOfficialMenu(doc, options = {}) {
@@ -266,7 +276,7 @@ function createOfficialMenu(doc, options = {}) {
   // The shell portals its menu to the body, so the row is *not* inside the composer.
   doc.body.appendChild(menu)
 
-  const makeRow = (label, value) => {
+  const makeRow = (label, value, parent = menu) => {
     const row = new FakeNode('button')
     row.setAttribute('role', 'menuitem')
     row.className = 'wq12jW_cell'
@@ -279,7 +289,7 @@ function createOfficialMenu(doc, options = {}) {
     row.appendChild(labelSpan)
     row.appendChild(valueSpan)
     row.appendChild(new FakeNode('svg'))
-    menu.appendChild(row)
+    parent.appendChild(row)
     return { row, valueSpan }
   }
 
@@ -287,6 +297,17 @@ function createOfficialMenu(doc, options = {}) {
   const model = rows >= 1 ? makeRow('模型', 'DeepSeek-V41-Flash') : null
   const effort = rows >= 2 ? makeRow('推理等级', options.effort ?? 'High') : null
   if (rows > 2) makeRow('旁路', 'x')
+
+  // Rows a plugin adds through `conversation.input.model.options` are `menuitem`s too; the
+  // shell renders them in that slot's own element, after its pair.
+  let pluginRow = null
+  const pluginRows = options.pluginRows ?? 0
+  if (pluginRows > 0) {
+    const slot = new FakeNode('div')
+    slot.setAttribute('data-slot', 'conversation.input.model.options')
+    menu.appendChild(slot)
+    for (let index = 0; index < pluginRows; index += 1) pluginRow = makeRow(`插件选项${index}`, 'x', slot).row
+  }
 
   return {
     composer,
@@ -296,6 +317,7 @@ function createOfficialMenu(doc, options = {}) {
     modelRow: model?.row ?? null,
     effortRow: effort?.row ?? null,
     effortValue: effort?.valueSpan ?? null,
+    pluginRow,
     close() {
       seat.setAttribute('aria-expanded', 'false')
       menu.remove()
@@ -722,6 +744,143 @@ const t = (key, params) => {
 /** Let the microtask queue drain: one render, one store notification, one select. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+test('speed settings keep a model-only draft and its original revision on a conflicting save', async () => {
+  const form = createStore({ status: 'ready', writable: true, revision: 7, value: { routes: [] } })
+  const writes = []
+  form.mutate = async (ops, revision) => { writes.push({ ops, revision }); return false }
+  const send = async () => ({ providers: [{ id: 'gateway', models: [{ id: 'org/model' }] }] })
+  const button = key => stubReact.tree.querySelectorAll('button').find(b => b.textContent === key)
+  const choose = async (label, value) => {
+    stubReact.tree.querySelector(`select[aria-label="${label}"]`).handlers.onChange({ target: { value } })
+    await tick()
+  }
+  try {
+    stubReact.mount(internals.SpeedSettings, { form, t, send })
+    await tick()
+    const base = stubReact.tree.querySelector('select[aria-label="speedBase"]')
+    assert.equal(base.getAttribute('value'), 'standard')
+    assert.deepEqual(base.querySelectorAll('option').map(o => o.getAttribute('value')), ['standard', 'fast', 'ultrafast'])
+    await choose('speedProvider', 'gateway')
+    assert.ok(button('speedAdd').hasAttribute('disabled'), 'selecting a provider alone must not grant every model')
+    await choose('speedModel', JSON.stringify('org/model'))
+    button('speedAdd').handlers.onClick()
+    await tick()
+    form.set({ ...form.getSnapshot(), revision: 8 })
+    await tick()
+    await choose('speedBase', 'fast')
+    await button('speedSave').handlers.onClick()
+    await tick()
+    assert.deepEqual(JSON.parse(JSON.stringify(writes)), [{ revision: 7, ops: [
+      { op: 'set', path: ['defaultTier'], value: 'fast' },
+      { op: 'set', path: ['routes'], value: [{ provider: 'gateway', model: 'org/model', tier: 'inherit' }] },
+    ] }])
+    assert.match(stubReact.tree.textContent, /speedSaveFailed/)
+    assert.match(stubReact.tree.textContent, /gateway \/ org\/model/)
+  } finally { stubReact.unmount() }
+})
+
+test('the lightning cycles in place, queues rapid taps and retains the last confirmed speed on failure', async () => {
+  const route = { provider: 'gateway', model: 'org/model' }
+  const form = createStore({ status: 'ready', value: { routes: [route] }, revision: 2 })
+  const ctx = { on: () => () => {} }
+  const calls = []
+  let failed = 0, rejectUltra = true
+  const first = Promise.withResolvers()
+  const props = {
+    t, sessionId: 'chat-a', useSession: select => select({ openState: 'open' }),
+    useProjection: () => ({ next: route }), reportFailure: () => failed++,
+    send: async body => {
+      calls.push(body)
+      if (body.tier === 'fast') await first.promise
+      if (body.tier === 'ultrafast' && rejectUltra) throw new Error('offline')
+      return { available: true, configured: 'standard', override: body.tier ?? 'inherit' }
+    },
+  }
+  const tier = () => stubReact.tree.getAttribute('data-tier')
+  const mount = async overrides => {
+    stubReact.unmount()
+    stubReact.mount(internals.speedEntry(ctx, form), { ...props, ...overrides })
+    await tick()
+  }
+  try {
+    await mount({ useProjection: () => ({ next: { ...route, model: 'other' } }) })
+    assert.equal(stubReact.tree, null)
+    assert.equal(calls.length, 0)
+    let retry = false
+    await mount({ useProjection: () => undefined, send: async () => retry
+      ? { available: true, configured: 'default', override: 'inherit' }
+      : { available: true, override: 'inherit' } })
+    assert.match(stubReact.tree.textContent, /speedFailed/, 'an incomplete response must not report a default tier')
+    retry = true
+    stubReact.tree.handlers.onClick()
+    await tick()
+    assert.equal(tier(), 'standard', 'the default model can retry and read a legacy configuration')
+    await mount({ locked: true })
+    assert.ok(stubReact.tree.hasAttribute('disabled'))
+    await mount()
+    assert.equal(tier(), 'standard')
+    assert.match(stubReact.tree.getAttribute('aria-label'), /speedStandard.*speedFast/)
+    calls.length = 0
+    stubReact.tree.handlers.onClick()
+    stubReact.tree.handlers.onClick()
+    assert.deepEqual(calls.map(c => c.tier), ['fast'], 'only one write may be in flight')
+    first.resolve()
+    await tick()
+    assert.deepEqual(calls.map(c => c.tier), ['fast', 'ultrafast'])
+    assert.equal(failed, 1)
+    assert.equal(tier(), 'fast')
+    rejectUltra = false
+    for (const [expected, value] of [['ultrafast', 'ultrafast'], ['standard', 'inherit']]) {
+      stubReact.tree.handlers.onClick()
+      await tick()
+      assert.equal(tier(), expected)
+      assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), { op: 'session', sessionId: 'chat-a', ...route, tier: value })
+    }
+  } finally { stubReact.unmount() }
+  assert.equal(form.listenerCount(), 0)
+})
+
+test('the bolt drives only its own slider loops, preserves effort and respects reduced motion', async () => {
+  const route = { provider: 'gateway', model: 'org/model' }
+  const form = createStore({ status: 'ready', value: { routes: [route] } })
+  const Bolt = internals.speedEntry({ on: () => () => {} }, form)
+  const directory = createDirectory('high')
+  const Slider = internals.effortSliderEntry({ modelDirectories: { directoryFor: () => directory } })
+  const h = stubReact.createElement
+  const voice = { animationName: 'ces-minimax-speak', playbackRate: 1 }
+  const label = { animationName: 'ces-claude-verb', playbackRate: 1 }
+  FakeNode.prototype.getAnimations = function () {
+    return this.className === 'ces-track' ? [voice, label] : []
+  }
+  try {
+    for (const [sessionId, reduced] of [['chat-a', false], ['chat-b', false], ['chat-a', true]]) {
+      const menu = createOfficialMenu(doc)
+      const linked = sessionId === 'chat-a' && !reduced
+      const Pair = () => h('div', null,
+        h(Slider, { sessionId, t, theme: 'minimax', useMediaQuery: () => reduced }),
+        h(Bolt, { sessionId: 'chat-a', t, useSession: fn => fn({ openState: 'open' }),
+          useProjection: () => ({ next: route }),
+          send: async ({ tier }) => ({ available: true, configured: 'standard', override: tier ?? 'inherit' }) }))
+      stubReact.mount(Pair, {}, menu.composer)
+      await tick()
+      for (const [tier, rate] of [['fast', 1.5], ['ultrafast', 2], ['standard', 1]]) {
+        stubReact.tree.querySelector('button[role="menuitem"]').handlers.onClick()
+        await tick()
+        assert.equal(stubReact.find('root').getAttribute('data-speed'), sessionId === 'chat-a' ? tier : 'standard')
+        assert.equal(voice.playbackRate, linked ? rate : 1)
+        assert.equal(label.playbackRate, 1)
+        assert.equal(stubReact.find('track').getAttribute('aria-valuetext'), 'High')
+      }
+      stubReact.unmount()
+      menu.close()
+    }
+    assert.deepEqual(directory.selects, [])
+  } finally {
+    stubReact.unmount()
+    delete FakeNode.prototype.getAnimations
+  }
+})
+
 /** Mount the control against one fake menu and one fake directory. */
 function mountControl(options = {}) {
   win.matchMedia = () => ({ matches: options.reducedMotion === true })
@@ -993,6 +1152,27 @@ test('the row is claimed, dressed, and the menu asked to measure again', () => {
   bridge.dispose()
 })
 
+test('only the mounted slider suppresses the native effort submenu', () => {
+  const menu = createOfficialMenu(doc)
+  const anchor = new FakeNode('span')
+  menu.composer.appendChild(anchor)
+  const bridge = internals.createEffortBridge({
+    doc, win, anchor: () => anchor, active: () => true, onChange: () => {}, seatLabels: () => [],
+  })
+  const blocked = []
+  function activate(row, key) {
+    row.dispatch(key ? 'keydown' : 'click', { key, stopPropagation: () => blocked.push(key ?? 'click') })
+  }
+  bridge.start()
+  activate(menu.modelRow)
+  activate(menu.effortRow)
+  for (const key of ['Enter', ' ', 'ArrowRight', 'Escape', 'Tab']) activate(menu.effortRow, key)
+  bridge.dispose()
+  activate(menu.effortRow)
+  activate(menu.effortRow, 'Enter')
+  assert.deepEqual(blocked, ['click', 'Enter', ' ', 'ArrowRight'])
+})
+
 test('releasing the row puts every style back', () => {
   const menu = createOfficialMenu(doc)
   const anchor = new FakeNode('span')
@@ -1046,6 +1226,20 @@ test('a row that already carries a slider keeps it', () => {
   const hosts = menu.effortRow.querySelectorAll('[data-ces-part="host"]')
   assert.equal(hosts.length, 1, 'two sliders were stacked in one row')
   assert.equal(hosts[0], foreign, 'the copy already in the row was replaced')
+  bridge.dispose()
+})
+
+test('a plugin’s option row after the pair does not cost the effort row', () => {
+  const menu = createOfficialMenu(doc, { pluginRows: 1 })
+  const anchor = new FakeNode('span')
+  menu.composer.appendChild(anchor)
+  let host = null
+  const bridge = internals.createEffortBridge({
+    doc, win, anchor: () => anchor, active: () => true, onChange: (next) => { host = next }, seatLabels: () => [],
+  })
+  bridge.start()
+  assert.equal(host?.row, menu.effortRow, 'the effort row was not claimed')
+  assert.equal(menu.pluginRow.querySelector('[data-ces-part="host"]'), null, 'the plugin’s own row was dressed')
   bridge.dispose()
 })
 
@@ -1883,6 +2077,7 @@ test('slider theme setting normalizes, persists, and notifies', () => {
   assert.equal(normalizeEffortTheme('deepseek'), 'deepseek')
   assert.equal(normalizeEffortTheme('gemini'), 'gemini')
   assert.equal(normalizeEffortTheme('claude'), 'claude')
+  assert.equal(normalizeEffortTheme('minimax'), 'minimax')
   assert.equal(normalizeEffortTheme('codex'), 'codex')
 
   writeSavedEffortTheme('claude')
@@ -1975,7 +2170,7 @@ test('Claude theme carries its spark on the knob and edges the row in terracotta
   off.stub.unmount()
 })
 
-test('Codex theme does not render whale track, gemini track or the Claude spark', async () => {
+test('Codex theme does not render whale track, gemini track, the Claude spark or the MiniMax voiceprint', async () => {
   const { menu, stub } = mountControl({ effort: 'high', theme: 'codex' })
   await tick()
 
@@ -1983,8 +2178,82 @@ test('Codex theme does not render whale track, gemini track or the Claude spark'
   assert.equal(stub.find('whale-track'), null, 'whale track should not be present in codex mode')
   assert.equal(stub.find('gemini-track'), null, 'gemini track should not be present in codex mode')
   assert.equal(stub.find('claude-spark'), null, 'the Claude spark should not be present in codex mode')
+  assert.equal(stub.find('minimax-voice'), null, 'the MiniMax voiceprint should not be present in codex mode')
+  assert.equal(stub.find('minimax-glyph'), null, 'the MiniMax knob bars should not be present in codex mode')
   assert.match(menu.effortRow.style.boxShadow, /^inset 0 0 0 1px rgba\(168,85,247,/u)
   stub.unmount()
+})
+
+test('the MiniMax voiceprint swells from a murmur to full height, in the mark\'s own colours', () => {
+  const { MINIMAX_WAVE, MINIMAX_SPARK_WAVE, COLOR_MINIMAX_MAGENTA, COLOR_MINIMAX_ORANGE, TRACK_HEIGHT, minimaxVoiceFor, minimaxHaloFor, minimaxSparkCountFor } = internals
+  const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
+  const heights = MINIMAX_WAVE.map((bar) => bar.height)
+
+  assert.equal(MINIMAX_WAVE[0].color, rgb(COLOR_MINIMAX_MAGENTA))
+  assert.equal(MINIMAX_WAVE[MINIMAX_WAVE.length - 1].color, rgb(COLOR_MINIMAX_ORANGE))
+  for (const height of heights) {
+    assert.ok(height >= 2 && height <= TRACK_HEIGHT - 10, `a bar does not fit the track with room to breathe: ${height}`)
+  }
+  // Mini → Max: each third of the track is louder than the one before it, and the loudest bars
+  // stand short of the right end, where the knob would cover them at the top level.
+  const third = MINIMAX_WAVE.length / 3
+  const mean = (from, to) => heights.slice(from, to).reduce((sum, height) => sum + height, 0) / (to - from)
+  assert.ok(mean(0, third) < mean(third, 2 * third) && mean(third, 2 * third) < mean(2 * third, heights.length),
+    `the wave does not swell along the track: ${heights.join(' ')}`)
+  const loudest = heights.indexOf(Math.max(...heights))
+  assert.ok(loudest > heights.length / 2 && loudest < heights.length - 3, `the loudest bar stands at ${loudest}`)
+  // Every bar is already moving when it is first drawn, so no delay is positive, and none is
+  // longer than a ripple (1.6s).
+  for (const bar of MINIMAX_WAVE) assert.ok(bar.delay <= 0 && bar.delay >= -1.6, `a bar waits to start: ${bar.delay}`)
+
+  // The voice is silent on an off level and louder with every step up.
+  assert.equal(minimaxVoiceFor(0, LEVELS[0]), 0)
+  assert.equal(minimaxVoiceFor(1, LEVELS[0]), 0, 'the top of a ladder that starts at off is still off')
+  assert.ok(minimaxVoiceFor(1 / 3, LEVELS[1]) < minimaxVoiceFor(2 / 3, LEVELS[2])
+    && minimaxVoiceFor(2 / 3, LEVELS[2]) < minimaxVoiceFor(1, LEVELS[3]), 'the voice does not grow with the knob')
+  // The aura is the loudest voice's alone, and the pixels fly with the loudness.
+  assert.equal(minimaxHaloFor(minimaxVoiceFor(1 / 3, LEVELS[1])), 0, 'a murmur has an aura')
+  assert.equal(minimaxHaloFor(minimaxVoiceFor(1, LEVELS[3])), 1, 'the top level has no aura')
+  assert.equal(minimaxSparkCountFor(0), 0)
+  assert.equal(minimaxSparkCountFor(1), MINIMAX_SPARK_WAVE.length)
+  for (const spark of MINIMAX_SPARK_WAVE) assert.ok(Number.parseFloat(spark.delay) < 0, `a pixel waits to start: ${spark.delay}`)
+})
+
+test('MiniMax theme renders the voiceprint on the track and its own bars on the knob', async () => {
+  const { menu, stub } = mountControl({ effort: 'high', theme: 'minimax' })
+  await tick()
+
+  assert.equal(stub.find('root').getAttribute('data-theme'), 'minimax')
+  const voice = stub.find('minimax-voice')
+  assert.ok(stub.find('minimax-track') !== null && voice !== null, 'the voiceprint layers are not mounted')
+  assert.equal(voice.getAttribute('aria-hidden'), 'true', 'the voiceprint is decoration and must say so')
+  assert.equal(stub.find('minimax-voice-bar').parentNode, voice, 'the spoken bars are not in the voice layer')
+  assert.equal(stub.findAll('minimax-bar').length, stub.findAll('minimax-voice-bar').length,
+    'the two layers do not draw the same bars')
+  // The aura is the same table a third time, and the pixels ride in the voice layer.
+  assert.equal(stub.findAll('minimax-aura-bar').length, stub.findAll('minimax-voice-bar').length,
+    'the aura does not draw the same bars')
+  assert.equal(stub.find('minimax-spark').parentNode, voice, 'the pixels are not in the voice layer')
+  assert.ok(stub.findAll('minimax-spark').some((spark) => spark.style.display !== 'none'), 'no pixel flies at High')
+  // Both layers are cut where the knob stands, which is the one thing the position decides.
+  assert.equal(stub.find('root').style['--ces-minimax-edge'], stub.find('knob').style.left)
+  const glyph = stub.find('minimax-glyph')
+  assert.equal(glyph.parentNode, stub.find('knob'), 'the five bars are not on the knob')
+  assert.equal(glyph.getAttribute('aria-hidden'), 'true')
+  assert.equal(stub.find('stars'), null)
+  assert.equal(stub.find('fill'), null)
+  assert.equal(stub.find('root').getAttribute('data-voice'), '1')
+  assert.match(menu.effortRow.style.boxShadow, /^inset 0 0 0 1px rgba\(226,22,127,/u)
+  assert.equal(menu.effortValue.style.color, internals.valueColorFor(2 / 3, LEVELS[2], 'minimax'))
+  stub.unmount()
+
+  // The other end of that attribute: on Off there is nothing to think about, and nothing speaks.
+  const off = mountControl({ effort: 'off', theme: 'minimax' })
+  await tick()
+  assert.equal(off.stub.find('root').getAttribute('data-voice'), '0', 'the off level leaves the voice speaking')
+  assert.equal(off.stub.find('root').style['--ces-minimax-voice'], '0.000')
+  assert.ok(off.stub.findAll('minimax-spark').every((spark) => spark.style.display === 'none'), 'a pixel flies on Off')
+  off.stub.unmount()
 })
 
 test('the Claude spark blooms by the stop that shows it: six rays, then nine, then all twelve', () => {
