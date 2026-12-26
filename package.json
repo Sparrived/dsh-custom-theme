@@ -1,6 +1,6 @@
 {
   "name": "dsh-custom-theme",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "CSS themes, backgrounds, reasoning controls and per-session inference speed preferences for DSH Web and Desktop",
   "license": "MIT",
   "author": "Sparrived",

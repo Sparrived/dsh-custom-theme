@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
+### Added
+
+- 推理条新增 MiniMax 声波主题，支持明暗配色与速度动效联动。
+- 推理速度可按供应商、模型和会话设置，点击闪电切换标准、快速、极速。白名单默认为空。
+
+### Changed
+
+- 使用推理条时隐藏箭头并禁用重复的等级下拉菜单，强度文字与上方模型名右对齐。关闭推理条恢复原生菜单。
+- 推理速度从 DEP 迁入主题，沿用 `extra-service-tier` 配置。使用 DEP 的用户请同步升级，避免重复注册。
+
 ## [0.11.0] - 2026-12-04
 
 ### Added
